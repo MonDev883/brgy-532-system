@@ -25,8 +25,8 @@ A full-stack MERN web application that digitizes front-desk work at a barangay h
 
 | What | Link |
 | --- | --- |
-| Public portal & admin panel | [Link to Vercel will go here] |
-| Backend API | [Link to Render will go here] |
+| Public portal & admin panel | https://brgy-532-system.vercel.app |
+| Backend API | https://brgy-532-backend.onrender.com |
 
 The demo uses fictional data only. The free server may take up to a minute to wake up on the first visit.
 
