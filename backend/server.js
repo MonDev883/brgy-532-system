@@ -3,9 +3,10 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 
-const cors = require('cors');
+// Initialize the Express application
+const app = express();
 
-// Replace your existing app.use(cors()) with this:
+
 app.use(cors({
   origin: [
     'https://brgy-532-system.vercel.app', //Live Vercel Frontend
