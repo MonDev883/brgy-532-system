@@ -71,19 +71,19 @@ Access is enforced on the server, not only by hiding buttons in the interface.
 
 ## Screenshots
 
-_All images use sample data only._
+All images use sample data only.
 
 | Public portal | Assistance queue |
-| --- | --- |
-| ![Public portal home page](docs/screenshots/public-portal.png) | ![Assistance queue with slots and batches](docs/screenshots/assistance-queue.png) |
+| :---: | :---: |
+| ![Public portal home page](./assets/public-portal.png) | ![Assistance queue with slots and batches](./assets/queue.png) |
 
 | Admin dashboard | Certificate print preview |
-| --- | --- |
-| ![Admin dashboard](docs/screenshots/admin-dashboard.png) | ![Certificate print preview on folio paper](docs/screenshots/certificate-print-preview.png) |
+| :---: | :---: |
+| ![Admin dashboard](./assets/admin.png) | ![Certificate print preview on folio paper](./assets/certificate.png) |
 
 | Blotter logbook | On a phone |
-| --- | --- |
-| ![Blotter logbook with status labels](docs/screenshots/blotter-logbook.png) | <img src="docs/screenshots/mobile.png" alt="Mobile dashboard" width="240"> |
+| :---: | :---: |
+| ![Blotter logbook with status labels](./assets/blotter.png) | ![Mobile dashboard](./assets/mobile.png) |
 
 ## Tech Stack
 
