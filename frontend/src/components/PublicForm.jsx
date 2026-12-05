@@ -386,23 +386,42 @@ async function downloadAppointmentSlipImage(app) {
   ctx.font = "bold 12px Arial, sans-serif"
   ctx.fillText("Present this slip at Barangay Hall 532 on your scheduled date & time.", canvas.width / 2, 520)
 
-  // MOBILE-FRIENDLY DOWNLOAD METHOD
-  canvas.toBlob((blob) => {
+  // MODERN MOBILE & DESKTOP DOWNLOAD
+  canvas.toBlob(async (blob) => {
     if (!blob) {
       alert("Failed to generate image.");
       return;
     }
     
+    const fileName = `${app.ref}-Appointment-Slip.png`;
+    
+    // 1. Try Native Mobile Share Sheet first (iOS/Android)
+    // We convert the blob to a File object, which mobile devices love
+    const file = new File([blob], fileName, { type: "image/png" });
+    
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: "Appointment Slip",
+        });
+        return; // If the mobile share sheet opens successfully, stop here!
+      } catch (err) {
+        console.log("Share sheet closed or failed:", err);
+        // If they cancel the share sheet, fall through to standard download
+      }
+    }
+    
+    // 2. Standard Desktop Download (Fallback)
     const blobUrl = window.URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.style.display = "none"; // Keeps the link invisible
+    link.style.display = "none";
     link.href = blobUrl;
-    link.download = `${app.ref}-Appointment-Slip.png`;
+    link.download = fileName;
     
     document.body.appendChild(link);
     link.click();
     
-    // Clean up
     setTimeout(() => {
       document.body.removeChild(link);
       window.URL.revokeObjectURL(blobUrl);
@@ -714,7 +733,7 @@ export default function PublicForm({ onSecretary }) {
       setApplications([...applications, data]);
       setSubmitted(data);
       window.scrollTo({ top: 0, behavior: "smooth" });
-      //downloadAppointmentSlipImage(data);
+    
 
       if (onRefreshBackend) onRefreshBackend();
 
