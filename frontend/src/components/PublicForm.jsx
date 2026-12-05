@@ -740,33 +740,8 @@ export default function PublicForm({ onSecretary }) {
 
 const handleSecureDownload = async () => {
     try {
-      // 1. Fetch the pre-generated blob
-      const res = await fetch(slipImageUrl);
-      const blob = await res.blob();
       const fileName = `${submitted.ref}-Appointment-Slip.png`;
-      const file = new File([blob], fileName, { type: "image/png" });
-
-      // 2. Check if the user is on a mobile phone or tablet
-      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-
-      // 3. Only use the Share Menu if on mobile
-      if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: "Appointment Slip",
-          });
-          // If the share sheet opens, stop here!
-          return; 
-        } catch (shareErr) {
-          // THIS FIXES THE BUG: If they tap outside the share menu to close it,
-          // it catches the "Cancel" signal here and stops silently.
-          console.log("Share menu closed by user.");
-          return; 
-        }
-      }
-
-      // 4. Direct Download (For laptops, desktops, and normal Chrome)
+      
       const link = document.createElement("a");
       link.href = slipImageUrl;
       link.download = fileName;
@@ -776,7 +751,6 @@ const handleSecureDownload = async () => {
 
     } catch (err) {
       console.error("Download error:", err);
-      // 5. Generic fallback if something actually goes wrong
       alert("Failed to download. Please press and hold the image on your screen to save it.");
     }
   };
