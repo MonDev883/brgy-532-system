@@ -398,10 +398,34 @@ async function downloadAppointmentSlipImage(app) {
   ctx.font = "bold 12px Arial, sans-serif"
   ctx.fillText("Present this slip at Barangay Hall 532 on your scheduled date & time.", canvas.width / 2, 520)
 
-  const link = document.createElement("a")
-  link.download = `${app.ref}-Appointment-Slip.png`
-  link.href = canvas.toDataURL("image/png")
-  link.click()
+  // NEW MOBILE-FRIENDLY DOWNLOAD METHOD
+  // Convert the massive canvas data into a lightweight binary Blob
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      alert("Failed to generate image.");
+      return;
+    }
+    
+    // Create a local object URL
+    const blobUrl = window.URL.createObjectURL(blob);
+    
+    // Create the anchor tag and hide it
+    const link = document.createElement("a");
+    link.style.display = "none";
+    link.href = blobUrl;
+    link.download = `${app.ref}-Appointment-Slip.png`;
+    
+    // CRITICAL FOR MOBILE: Must append to body before clicking
+    document.body.appendChild(link);
+    link.click();
+    
+    // Clean up memory and the DOM after a short delay
+    setTimeout(() => {
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
+    }, 200);
+    
+  }, "image/png");
 }
 
 function CustomDropdown({ value, onChange, options }) {
@@ -425,8 +449,8 @@ function CustomDropdown({ value, onChange, options }) {
       <div
         onClick={() => setIsOpen(!isOpen)}
         className={`w-full px-4 py-3 rounded-xl border text-sm font-semibold cursor-pointer flex justify-between items-center transition-all select-none ${isOpen
-            ? "border-[#0B2C6B] bg-white ring-2 ring-[#0B2C6B]/20 text-slate-900"
-            : "border-slate-200 bg-slate-50 text-slate-900 hover:border-[#0B2C6B]/40 hover:bg-white"
+          ? "border-[#0B2C6B] bg-white ring-2 ring-[#0B2C6B]/20 text-slate-900"
+          : "border-slate-200 bg-slate-50 text-slate-900 hover:border-[#0B2C6B]/40 hover:bg-white"
           }`}
       >
         <span>{value || "Select..."}</span>
@@ -444,8 +468,8 @@ function CustomDropdown({ value, onChange, options }) {
                 setIsOpen(false);
               }}
               className={`px-4 py-3 text-sm font-bold cursor-pointer transition-colors ${value === opt
-                  ? "bg-blue-50 text-[#0B2C6B]"
-                  : "text-slate-700 hover:bg-[#0B2C6B] hover:text-white"
+                ? "bg-blue-50 text-[#0B2C6B]"
+                : "text-slate-700 hover:bg-[#0B2C6B] hover:text-white"
                 }`}
             >
               {opt}
@@ -596,6 +620,26 @@ export default function PublicForm({ onSecretary }) {
     }
   }
 
+  //Mobile-friendly download function using Blob
+  const handleDownload = async (imageUrl, filename) => {
+    try {
+      const response = await fetch(imageUrl);
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename || 'Barangay532-Slip.png';
+
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+      console.error('Error downloading image:', error);
+      alert('Download failed. Please press and hold the image to save it.');
+    }
+  };
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
@@ -705,7 +749,7 @@ export default function PublicForm({ onSecretary }) {
       setApplications([...applications, data]);
       setSubmitted(data);
       window.scrollTo({ top: 0, behavior: "smooth" });
-      downloadAppointmentSlipImage(data);
+      //downloadAppointmentSlipImage(data);
 
       if (onRefreshBackend) onRefreshBackend();
 
@@ -777,11 +821,16 @@ export default function PublicForm({ onSecretary }) {
               </ul>
             </div>
           )}
-
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8 print:hidden">
-            <button type="button" onClick={() => downloadAppointmentSlipImage(submitted)} className="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition">
+            {/* UPDATED DOWNLOAD BUTTON */}
+            <button
+              type="button"
+              onClick={() => handleDownload(submitted.referenceUrl || submitted.imageUrl, `${submitted.ref}-Slip.png`)}
+              className="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition"
+            >
               📥 Download Image
             </button>
+
             <button type="button" onClick={() => window.print()} className="py-3 px-4 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold text-xs transition">
               🖨️ Print PDF
             </button>
@@ -868,8 +917,8 @@ export default function PublicForm({ onSecretary }) {
                   type="button"
                   onClick={() => { setSelectedType(t.id); setCheckedReq([]); setError(""); setAppType("New Application"); }}
                   className={`text-left p-6 lg:p-8 rounded-3xl transition-all duration-200 flex flex-col justify-between min-h-[220px] group outline-none ${isSelected
-                      ? "bg-[#0B2C6B] shadow-xl ring-2 ring-[#0B2C6B] ring-offset-4 ring-offset-slate-50 border-transparent transform scale-[1.02]"
-                      : "bg-white border border-slate-200 hover:border-[#0B2C6B]/30 hover:shadow-md shadow-sm"
+                    ? "bg-[#0B2C6B] shadow-xl ring-2 ring-[#0B2C6B] ring-offset-4 ring-offset-slate-50 border-transparent transform scale-[1.02]"
+                    : "bg-white border border-slate-200 hover:border-[#0B2C6B]/30 hover:shadow-md shadow-sm"
                     }`}
                 >
                   <div>
