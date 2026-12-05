@@ -749,13 +749,21 @@ const handleSecureDownload = async () => {
       // 2. Check if the user is on a mobile phone or tablet
       const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
-      // 3. Only use the Share Menu if on mobile (Bypasses Messenger/Instagram limitations)
+      // 3. Only use the Share Menu if on mobile
       if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: "Appointment Slip",
-        });
-        return; // Stop here if the mobile share sheet opens
+        try {
+          await navigator.share({
+            files: [file],
+            title: "Appointment Slip",
+          });
+          // If the share sheet opens, stop here!
+          return; 
+        } catch (shareErr) {
+          // THIS FIXES THE BUG: If they tap outside the share menu to close it,
+          // it catches the "Cancel" signal here and stops silently.
+          console.log("Share menu closed by user.");
+          return; 
+        }
       }
 
       // 4. Direct Download (For laptops, desktops, and normal Chrome)
@@ -767,9 +775,9 @@ const handleSecureDownload = async () => {
       document.body.removeChild(link);
 
     } catch (err) {
-      console.error("Download blocked:", err);
-      // 5. The ultimate fallback if the app absolutely refuses the action
-      alert("This app blocks direct downloads. Please tap the three dots (⋮) at the top right and select 'Open in Chrome', or take a screenshot of your Reference Number.");
+      console.error("Download error:", err);
+      // 5. Generic fallback if something actually goes wrong
+      alert("Failed to download. Please press and hold the image on your screen to save it.");
     }
   };
 
