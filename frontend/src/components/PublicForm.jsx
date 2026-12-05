@@ -382,6 +382,22 @@ export default function PublicForm({ onSecretary }) {
   const [existingResidentNotice, setExistingResidentNotice] = useState(null)
   const [appType, setAppType] = useState("New Application");
   const [slipImageUrl, setSlipImageUrl] = useState(null);
+  const [isMessenger, setIsMessenger] = useState(false);
+
+  useEffect(() => {
+  const ua = navigator.userAgent || navigator.vendor || window.opera;
+  
+  // Detect Facebook and Messenger in-app browsers
+  const isFbBrowser = 
+    ua.indexOf("FBAN") > -1 || 
+    ua.indexOf("FBAV") > -1 || 
+    ua.indexOf("Messenger") > -1 || 
+    ua.indexOf("FB_IAB") > -1;
+
+  if (isFbBrowser) {
+    setIsMessenger(true);
+  }
+}, []);
 
   //Reference to attach to the form 
   const formRef = useRef(null);
@@ -856,6 +872,39 @@ const handleSecureDownload = async () => {
         </div>
       </div>
     )
+  }
+
+// IF USER IS IN MESSENGER, SHOW THIS FULL-SCREEN WARNING INSTEAD OF THE APP
+  if (isMessenger) {
+    return (
+      <div className="bg-slate-800 min-h-screen p-6 font-sans flex flex-col items-center justify-center text-center">
+        <div className="max-w-md mx-auto bg-white rounded-3xl p-8 sm:p-10 shadow-2xl relative overflow-hidden">
+          {/* Top accent bar */}
+          <div className="absolute top-0 left-0 right-0 h-3 bg-red-500"></div>
+          
+          <div className="text-5xl mb-4">⚠️</div>
+          <h2 className="text-[#0B2C6B] text-2xl font-black m-0 mb-3 tracking-tight">
+            Action Required
+          </h2>
+          
+          <p className="text-slate-600 text-sm font-medium mb-6">
+            You are currently using the Facebook Messenger browser, which <b>blocks file downloads</b>. You will not be able to save your Appointment Slip here.
+          </p>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 mb-6 text-left">
+            <p className="text-sm font-bold text-slate-800 m-0 mb-2">How to fix this right now:</p>
+            <ol className="text-sm text-slate-600 m-0 pl-5 space-y-2 font-medium">
+              <li>Tap the <b>three dots ( ⋮ )</b> at the top right of your screen.</li>
+              <li>Select <b>"Open in Chrome"</b> or <b>"Open in System Browser"</b>.</li>
+            </ol>
+          </div>
+
+          <p className="text-xs text-slate-400 font-bold uppercase tracking-widest m-0">
+            BARANGAY 532 ASSISTANCE PORTAL
+          </p>
+        </div>
+      </div>
+    );
   }
 
   return (
