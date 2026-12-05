@@ -730,16 +730,19 @@ const handleSecureDownload = async () => {
       const fileName = `${submitted.ref}-Appointment-Slip.png`;
       const file = new File([blob], fileName, { type: "image/png" });
 
-      // 2. Try the native Share Menu (Bypasses Messenger/Instagram limitations)
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      // 2. Check if the user is on a mobile phone or tablet
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+      // 3. Only use the Share Menu if on mobile (Bypasses Messenger/Instagram limitations)
+      if (isMobile && navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],
           title: "Appointment Slip",
         });
-        return; // Stop here if the share sheet opens
+        return; // Stop here if the mobile share sheet opens
       }
 
-      // 3. Fallback to standard download (For desktop and normal Chrome)
+      // 4. Direct Download (For laptops, desktops, and normal Chrome)
       const link = document.createElement("a");
       link.href = slipImageUrl;
       link.download = fileName;
@@ -749,7 +752,7 @@ const handleSecureDownload = async () => {
 
     } catch (err) {
       console.error("Download blocked:", err);
-      // 4. The ultimate fallback if the app absolutely refuses the action
+      // 5. The ultimate fallback if the app absolutely refuses the action
       alert("This app blocks direct downloads. Please tap the three dots (⋮) at the top right and select 'Open in Chrome', or take a screenshot of your Reference Number.");
     }
   };
