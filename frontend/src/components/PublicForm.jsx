@@ -386,7 +386,7 @@ async function downloadAppointmentSlipImage(app) {
   ctx.font = "bold 12px Arial, sans-serif"
   ctx.fillText("Present this slip at Barangay Hall 532 on your scheduled date & time.", canvas.width / 2, 520)
 
-  // MODERN MOBILE & DESKTOP DOWNLOAD
+  // DEVICE-AWARE DOWNLOAD METHOD
   canvas.toBlob(async (blob) => {
     if (!blob) {
       alert("Failed to generate image.");
@@ -395,24 +395,26 @@ async function downloadAppointmentSlipImage(app) {
     
     const fileName = `${app.ref}-Appointment-Slip.png`;
     
-    // 1. Try Native Mobile Share Sheet first (iOS/Android)
-    // We convert the blob to a File object, which mobile devices love
-    const file = new File([blob], fileName, { type: "image/png" });
+    // 1. Check if the user is on a mobile phone or tablet
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
     
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({
-          files: [file],
-          title: "Appointment Slip",
-        });
-        return; // If the mobile share sheet opens successfully, stop here!
-      } catch (err) {
-        console.log("Share sheet closed or failed:", err);
-        // If they cancel the share sheet, fall through to standard download
+    // 2. Only use the Share Sheet if they are actually on a mobile device
+    if (isMobile && navigator.canShare) {
+      const file = new File([blob], fileName, { type: "image/png" });
+      if (navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: "Appointment Slip",
+          });
+          return; // Stop here if mobile share succeeds
+        } catch (err) {
+          console.log("Share sheet closed or failed:", err);
+        }
       }
     }
     
-    // 2. Standard Desktop Download (Fallback)
+    // 3. Direct Download (for laptops/desktops, or if mobile share fails)
     const blobUrl = window.URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.style.display = "none";
