@@ -287,150 +287,7 @@ function drawCanvasSeal(ctx, img, x, y, radius, fallbackText, padding = 0) {
   }
 }
 
-async function downloadAppointmentSlipImage(app) {
-  const canvas = document.createElement("canvas")
-  const scale = 3;
 
-  canvas.width = 750 * scale;
-  canvas.height = 520 * scale;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(scale, scale);
-
-  const [brgySeal, manilaSeal, bpLogo, asensadoLogo] = await Promise.all([
-    loadSealImage("/brgy532-seal.png"),
-    loadSealImage("/manila-seal.jpg"),
-    loadSealImage("/bagong-pilipinas.webp"),
-    loadSealImage("/asensadong-532.png"),
-  ])
-
-  ctx.fillStyle = "#ffffff"
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-  ctx.fillStyle = "#0B2C6B"
-  ctx.fillRect(0, 0, canvas.width, 100)
-  ctx.fillStyle = "#FACC15"
-  ctx.fillRect(0, 100, canvas.width, 6)
-
-  drawCanvasSeal(ctx, brgySeal, 48, 50, 26, "BRGY", 2)
-  drawCanvasSeal(ctx, manilaSeal, 108, 50, 26, "MANILA", 2)
-  drawCanvasSeal(ctx, bpLogo, 168, 50, 26, "BP", 18)
-  drawCanvasSeal(ctx, asensadoLogo, 228, 50, 26, "532", 2)
-
-  ctx.textBaseline = "alphabetic"
-  ctx.textAlign = "left"
-
-  ctx.fillStyle = "#FDE68A"
-  ctx.font = "bold 12px Arial, sans-serif"
-  ctx.fillText("REPUBLIC OF THE PHILIPPINES • CITY OF MANILA", 270, 32)
-
-  ctx.fillStyle = "#ffffff"
-  ctx.font = "bold 20px Arial, sans-serif"
-  ctx.fillText("BARANGAY 532, ZONE 53 – SAMPALOC, MANILA", 270, 60)
-
-  ctx.fillStyle = "#cbd5e1"
-  ctx.font = "12px Arial, sans-serif"
-  ctx.fillText("OFFICIAL APPOINTMENT SLIP & CLAIM STUB", 270, 82)
-
-  ctx.fillStyle = "#f8fafc"
-  ctx.strokeStyle = "#0B2C6B"
-  ctx.lineWidth = 2
-  ctx.fillRect(45, 125, 750 - 90, 90)
-  ctx.strokeRect(45, 125, 750 - 90, 90)
-
-  ctx.textAlign = "center"
-  ctx.fillStyle = "#64748b"
-  ctx.font = "bold 12px Arial, sans-serif"
-  ctx.fillText("OFFICIAL REFERENCE NUMBER", 750 / 2, 150)
-  ctx.fillStyle = "#0B2C6B"
-  ctx.font = "bold 36px Courier New, monospace"
-  ctx.fillText(app.ref, 750 / 2, 195)
-
-  ctx.textAlign = "left"
-  ctx.fillStyle = "#0f172a"
-  ctx.font = "bold 16px Arial, sans-serif"
-  const reqTitle =
-    app.type === "certificate"
-      ? `CERTIFICATE REQUEST (${app.docType})`
-      : `${app.type.toUpperCase()} ASSISTANCE`
-
-  ctx.fillText(`Applicant Name:  ${app.fullName}`, 50, 250)
-  ctx.fillText(`Transaction:     ${reqTitle}`, 50, 280)
-  ctx.fillStyle = "#0B2C6B"
-  ctx.font = "bold 16px Arial, sans-serif"
-  ctx.fillText(`Schedule Date:   ${app.chosenDate}`, 50, 310)
-  ctx.fillText(`Time Batch:      ${app.chosenTime || "Morning Batch • 08:00 AM - 09:00 AM"}`, 50, 340)
-
-  ctx.fillStyle = "#eff6ff"
-  ctx.strokeStyle = "#93c5fd"
-  ctx.lineWidth = 1.5
-  ctx.fillRect(45, 360, 750 - 90, 125)
-  ctx.strokeRect(45, 360, 750 - 90, 125)
-
-  ctx.fillStyle = "#0B2C6B"
-  ctx.font = "bold 14px Arial, sans-serif"
-  if (app.type === "certificate") {
-    ctx.fillText("IMPORTANT REMINDER FOR PICKUP:", 60, 387)
-    ctx.fillStyle = "#1e293b"
-    ctx.font = "14px Arial, sans-serif"
-    ctx.fillText("• Please present this Claim Stub (or screenshot) and 1 Valid ID", 60, 415)
-    ctx.fillText("  when claiming your document at Barangay Hall 532.", 60, 437)
-  } else {
-    ctx.fillText(`REQUIREMENTS TO BRING ON ${app.chosenDate}:`, 60, 387)
-    ctx.fillStyle = "#1e293b"
-    ctx.font = "14px Arial, sans-serif"
-      ; (app.requirements || []).slice(0, 4).forEach((req, idx) => {
-        ctx.fillText(`✓  ${req}`, 65, 413 + idx * 22)
-      })
-  }
-  ctx.textAlign = "center"
-  ctx.fillStyle = "#64748b"
-  ctx.font = "bold 12px Arial, sans-serif"
-  ctx.fillText("Present this slip at Barangay Hall 532 on your scheduled date & time.", canvas.width / 2, 520)
-
-  // DEVICE-AWARE DOWNLOAD METHOD
-  canvas.toBlob(async (blob) => {
-    if (!blob) {
-      alert("Failed to generate image.");
-      return;
-    }
-    
-    const fileName = `${app.ref}-Appointment-Slip.png`;
-    
-    // 1. Check if the user is on a mobile phone or tablet
-    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    
-    // 2. Only use the Share Sheet if they are actually on a mobile device
-    if (isMobile && navigator.canShare) {
-      const file = new File([blob], fileName, { type: "image/png" });
-      if (navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: "Appointment Slip",
-          });
-          return; // Stop here if mobile share succeeds
-        } catch (err) {
-          console.log("Share sheet closed or failed:", err);
-        }
-      }
-    }
-    
-    // 3. Direct Download (for laptops/desktops, or if mobile share fails)
-    const blobUrl = window.URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.style.display = "none";
-    link.href = blobUrl;
-    link.download = fileName;
-    
-    document.body.appendChild(link);
-    link.click();
-    
-    setTimeout(() => {
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(blobUrl);
-    }, 200);
-    
-  }, "image/png");
-}
 
 function CustomDropdown({ value, onChange, options }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -524,6 +381,7 @@ export default function PublicForm({ onSecretary }) {
   const [logoClicks, setLogoClicks] = useState(0)
   const [existingResidentNotice, setExistingResidentNotice] = useState(null)
   const [appType, setAppType] = useState("New Application");
+  const [slipImageUrl, setSlipImageUrl] = useState(null);
 
   //Reference to attach to the form 
   const formRef = useRef(null);
@@ -624,7 +482,120 @@ export default function PublicForm({ onSecretary }) {
     }
   }
 
- 
+ useEffect(() => {
+  if (!submitted) return;
+
+  async function prepareImage() {
+    try {
+      const canvas = document.createElement("canvas");
+      const scale = 3;
+      canvas.width = 750 * scale;
+      canvas.height = 520 * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(scale, scale);
+
+      const [brgySeal, manilaSeal, bpLogo, asensadoLogo] = await Promise.all([
+        loadSealImage("/brgy532-seal.png"),
+        loadSealImage("/manila-seal.jpg"),
+        loadSealImage("/bagong-pilipinas.webp"),
+        loadSealImage("/asensadong-532.png"),
+      ]);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#0B2C6B";
+      ctx.fillRect(0, 0, canvas.width, 100);
+      ctx.fillStyle = "#FACC15";
+      ctx.fillRect(0, 100, canvas.width, 6);
+
+      drawCanvasSeal(ctx, brgySeal, 48, 50, 26, "BRGY", 2);
+      drawCanvasSeal(ctx, manilaSeal, 108, 50, 26, "MANILA", 2);
+      drawCanvasSeal(ctx, bpLogo, 168, 50, 26, "BP", 18);
+      drawCanvasSeal(ctx, asensadoLogo, 228, 50, 26, "532", 2);
+
+      ctx.textBaseline = "alphabetic";
+      ctx.textAlign = "left";
+
+      ctx.fillStyle = "#FDE68A";
+      ctx.font = "bold 12px Arial, sans-serif";
+      ctx.fillText("REPUBLIC OF THE PHILIPPINES • CITY OF MANILA", 270, 32);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 20px Arial, sans-serif";
+      ctx.fillText("BARANGAY 532, ZONE 53 – SAMPALOC, MANILA", 270, 60);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "12px Arial, sans-serif";
+      ctx.fillText("OFFICIAL APPOINTMENT SLIP & CLAIM STUB", 270, 82);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.strokeStyle = "#0B2C6B";
+      ctx.lineWidth = 2;
+      ctx.fillRect(45, 125, 750 - 90, 90);
+      ctx.strokeRect(45, 125, 750 - 90, 90);
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#64748b";
+      ctx.font = "bold 12px Arial, sans-serif";
+      ctx.fillText("OFFICIAL REFERENCE NUMBER", 750 / 2, 150);
+      ctx.fillStyle = "#0B2C6B";
+      ctx.font = "bold 36px Courier New, monospace";
+      ctx.fillText(submitted.ref, 750 / 2, 195);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 16px Arial, sans-serif";
+      const reqTitle =
+        submitted.type === "certificate"
+          ? `CERTIFICATE REQUEST (${submitted.docType})`
+          : `${submitted.type.toUpperCase()} ASSISTANCE`;
+
+      ctx.fillText(`Applicant Name:  ${submitted.fullName}`, 50, 250);
+      ctx.fillText(`Transaction:     ${reqTitle}`, 50, 280);
+      ctx.fillStyle = "#0B2C6B";
+      ctx.font = "bold 16px Arial, sans-serif";
+      ctx.fillText(`Schedule Date:   ${submitted.chosenDate}`, 50, 310);
+      ctx.fillText(`Time Batch:      ${submitted.chosenTime || "Morning Batch • 08:00 AM - 09:00 AM"}`, 50, 340);
+
+      ctx.fillStyle = "#eff6ff";
+      ctx.strokeStyle = "#93c5fd";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(45, 360, 750 - 90, 125);
+      ctx.strokeRect(45, 360, 750 - 90, 125);
+
+      ctx.fillStyle = "#0B2C6B";
+      ctx.font = "bold 14px Arial, sans-serif";
+      if (submitted.type === "certificate") {
+        ctx.fillText("IMPORTANT REMINDER FOR PICKUP:", 60, 387);
+        ctx.fillStyle = "#1e293b";
+        ctx.font = "14px Arial, sans-serif";
+        ctx.fillText("• Please present this Claim Stub (or screenshot) and 1 Valid ID", 60, 415);
+        ctx.fillText("  when claiming your document at Barangay Hall 532.", 60, 437);
+      } else {
+        ctx.fillText(`REQUIREMENTS TO BRING ON ${submitted.chosenDate}:`, 60, 387);
+        ctx.fillStyle = "#1e293b";
+        ctx.font = "14px Arial, sans-serif";
+        (submitted.requirements || []).slice(0, 4).forEach((req, idx) => {
+          ctx.fillText(`✓  ${req}`, 65, 413 + idx * 22);
+        });
+      }
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#64748b";
+      ctx.font = "bold 12px Arial, sans-serif";
+      ctx.fillText("Present this slip at Barangay Hall 532 on your scheduled date & time.", canvas.width / 2, 520);
+
+      canvas.toBlob((blob) => {
+        if (blob) {
+          setSlipImageUrl(window.URL.createObjectURL(blob));
+        }
+      }, "image/png");
+    } catch (error) {
+      console.error("Image generation failed:", error);
+    }
+  }
+
+  prepareImage();
+}, [submitted]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -751,14 +722,14 @@ export default function PublicForm({ onSecretary }) {
   const inputClass = "w-full px-4 py-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2C6B] focus:border-transparent transition-all"
   const cardBoxClass = "w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm"
 
-  if (submitted) {
+ if (submitted) {
     return (
       <div className="bg-slate-100 min-h-screen p-6 font-sans">
         <div className="max-w-2xl mx-auto my-5 bg-white rounded-3xl p-8 sm:p-10 text-center shadow-md">
           <div className="bg-amber-50 text-amber-900 px-4 py-3 rounded-xl text-xs font-bold mb-6 flex items-center justify-center gap-2">
             <span>📌</span>
             <span>
-              IMPORTANT: Your Appointment Slip has been downloaded! Please present it when you visit Barangay Hall 532.
+              IMPORTANT: Your Appointment Slip has been generated! Please present it when you visit Barangay Hall 532.
             </span>
           </div>
 
@@ -807,15 +778,25 @@ export default function PublicForm({ onSecretary }) {
               </ul>
             </div>
           )}
+          
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8 print:hidden">
-            {/* UPDATED DOWNLOAD BUTTON */}
-            <button
-              type="button"
-              onClick={() => downloadAppointmentSlipImage(submitted)}
-              className="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition"
-            >
-              📥 Download Image
-            </button>
+            {/* MOBILE-FRIENDLY PRE-GENERATED DOWNLOAD LINK */}
+            {slipImageUrl ? (
+              <a
+                href={slipImageUrl}
+                download={`${submitted.ref}-Appointment-Slip.png`}
+                className="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition inline-flex items-center justify-center text-center"
+              >
+                📥 Download Image
+              </a>
+            ) : (
+              <button
+                disabled
+                className="py-3 px-4 bg-emerald-400 text-white rounded-xl font-bold text-xs cursor-not-allowed text-center"
+              >
+                ⏳ Generating Image...
+              </button>
+            )}
 
             <button type="button" onClick={() => window.print()} className="py-3 px-4 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold text-xs transition">
               🖨️ Print PDF
@@ -825,7 +806,16 @@ export default function PublicForm({ onSecretary }) {
             </button>
           </div>
 
-          <button type="button" onClick={() => { setSubmitted(null); setFullName(""); setMobile(""); setCheckedReq([]); setReqNotes({}); setChosenDate(""); setAppType("New Application"); }} className="mt-4 w-full py-4 bg-[#0B2C6B] hover:bg-blue-900 text-white rounded-xl font-bold text-sm transition print:hidden">
+          <button type="button" onClick={() => { 
+            setSubmitted(null); 
+            setFullName(""); 
+            setMobile(""); 
+            setCheckedReq([]); 
+            setReqNotes({}); 
+            setChosenDate(""); 
+            setAppType("New Application"); 
+            setSlipImageUrl(null); // Resets the image for the next application
+          }} className="mt-4 w-full py-4 bg-[#0B2C6B] hover:bg-blue-900 text-white rounded-xl font-bold text-sm transition print:hidden">
             Fill Another Application
           </button>
         </div>
