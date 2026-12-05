@@ -722,6 +722,38 @@ export default function PublicForm({ onSecretary }) {
   const inputClass = "w-full px-4 py-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2C6B] focus:border-transparent transition-all"
   const cardBoxClass = "w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm"
 
+const handleSecureDownload = async () => {
+    try {
+      // 1. Fetch the pre-generated blob
+      const res = await fetch(slipImageUrl);
+      const blob = await res.blob();
+      const fileName = `${submitted.ref}-Appointment-Slip.png`;
+      const file = new File([blob], fileName, { type: "image/png" });
+
+      // 2. Try the native Share Menu (Bypasses Messenger/Instagram limitations)
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: "Appointment Slip",
+        });
+        return; // Stop here if the share sheet opens
+      }
+
+      // 3. Fallback to standard download (For desktop and normal Chrome)
+      const link = document.createElement("a");
+      link.href = slipImageUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+    } catch (err) {
+      console.error("Download blocked:", err);
+      // 4. The ultimate fallback if the app absolutely refuses the action
+      alert("This app blocks direct downloads. Please tap the three dots (⋮) at the top right and select 'Open in Chrome', or take a screenshot of your Reference Number.");
+    }
+  };
+
  if (submitted) {
     return (
       <div className="bg-slate-100 min-h-screen p-6 font-sans">
@@ -779,20 +811,20 @@ export default function PublicForm({ onSecretary }) {
             </div>
           )}
           
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8 print:hidden">
-            {/* MOBILE-FRIENDLY PRE-GENERATED DOWNLOAD LINK */}
+         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8 print:hidden">
+            {/* IN-APP BROWSER SECURE DOWNLOAD BUTTON */}
             {slipImageUrl ? (
-              <a
-                href={slipImageUrl}
-                download={`${submitted.ref}-Appointment-Slip.png`}
-                className="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition inline-flex items-center justify-center text-center"
+              <button
+                type="button"
+                onClick={handleSecureDownload}
+                className="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition"
               >
                 📥 Download Image
-              </a>
+              </button>
             ) : (
               <button
                 disabled
-                className="py-3 px-4 bg-emerald-400 text-white rounded-xl font-bold text-xs cursor-not-allowed text-center"
+                className="py-3 px-4 bg-emerald-400 text-white rounded-xl font-bold text-xs cursor-not-allowed"
               >
                 ⏳ Generating Image...
               </button>
