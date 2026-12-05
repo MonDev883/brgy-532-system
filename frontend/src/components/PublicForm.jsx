@@ -288,19 +288,12 @@ function drawCanvasSeal(ctx, img, x, y, radius, fallbackText, padding = 0) {
 }
 
 async function downloadAppointmentSlipImage(app) {
-
   const canvas = document.createElement("canvas")
-
-  // 1. Define a high-resolution multiplier
   const scale = 3;
 
   canvas.width = 750 * scale;
   canvas.height = 520 * scale;
-  // 2. Multiply your existing width and height by the scale
-  // (Keep whatever base numbers you were already using, e.g., 750 and 450)
   const ctx = canvas.getContext("2d");
-
-  // 3. Scale the context before drawing anything
   ctx.scale(scale, scale);
 
   const [brgySeal, manilaSeal, bpLogo, asensadoLogo] = await Promise.all([
@@ -317,16 +310,13 @@ async function downloadAppointmentSlipImage(app) {
   ctx.fillStyle = "#FACC15"
   ctx.fillRect(0, 100, canvas.width, 6)
 
-  // 1. Draw the 4 logos grouped on the left | // Using -4 as the last parameter zooms the image in, removing empty transparent space
   drawCanvasSeal(ctx, brgySeal, 48, 50, 26, "BRGY", 2)
   drawCanvasSeal(ctx, manilaSeal, 108, 50, 26, "MANILA", 2)
-  // Add 4px of inner padding to shrink Bagong Pilipinas so the tagline fits
   drawCanvasSeal(ctx, bpLogo, 168, 50, 26, "BP", 18)
   drawCanvasSeal(ctx, asensadoLogo, 228, 50, 26, "532", 2)
 
-  // 2. Left-align the header text next to the logos
   ctx.textBaseline = "alphabetic"
-  ctx.textAlign = "left" // Changed from center to left
+  ctx.textAlign = "left"
 
   ctx.fillStyle = "#FDE68A"
   ctx.font = "bold 12px Arial, sans-serif"
@@ -346,9 +336,7 @@ async function downloadAppointmentSlipImage(app) {
   ctx.fillRect(45, 125, 750 - 90, 90)
   ctx.strokeRect(45, 125, 750 - 90, 90)
 
-  // Reset text alignment to center for the reference box
   ctx.textAlign = "center"
-
   ctx.fillStyle = "#64748b"
   ctx.font = "bold 12px Arial, sans-serif"
   ctx.fillText("OFFICIAL REFERENCE NUMBER", 750 / 2, 150)
@@ -398,28 +386,23 @@ async function downloadAppointmentSlipImage(app) {
   ctx.font = "bold 12px Arial, sans-serif"
   ctx.fillText("Present this slip at Barangay Hall 532 on your scheduled date & time.", canvas.width / 2, 520)
 
-  // NEW MOBILE-FRIENDLY DOWNLOAD METHOD
-  // Convert the massive canvas data into a lightweight binary Blob
+  // MOBILE-FRIENDLY DOWNLOAD METHOD
   canvas.toBlob((blob) => {
     if (!blob) {
       alert("Failed to generate image.");
       return;
     }
     
-    // Create a local object URL
     const blobUrl = window.URL.createObjectURL(blob);
-    
-    // Create the anchor tag and hide it
     const link = document.createElement("a");
-    link.style.display = "none";
+    link.style.display = "none"; // Keeps the link invisible
     link.href = blobUrl;
     link.download = `${app.ref}-Appointment-Slip.png`;
     
-    // CRITICAL FOR MOBILE: Must append to body before clicking
     document.body.appendChild(link);
     link.click();
     
-    // Clean up memory and the DOM after a short delay
+    // Clean up
     setTimeout(() => {
       document.body.removeChild(link);
       window.URL.revokeObjectURL(blobUrl);
@@ -620,25 +603,7 @@ export default function PublicForm({ onSecretary }) {
     }
   }
 
-  //Mobile-friendly download function using Blob
-  const handleDownload = async (imageUrl, filename) => {
-    try {
-      const response = await fetch(imageUrl);
-      const blob = await response.blob();
-      const blobUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = filename || 'Barangay532-Slip.png';
-
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(blobUrl);
-    } catch (error) {
-      console.error('Error downloading image:', error);
-      alert('Download failed. Please press and hold the image to save it.');
-    }
-  };
+ 
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -825,7 +790,7 @@ export default function PublicForm({ onSecretary }) {
             {/* UPDATED DOWNLOAD BUTTON */}
             <button
               type="button"
-              onClick={() => handleDownload(submitted.referenceUrl || submitted.imageUrl, `${submitted.ref}-Slip.png`)}
+              onClick={() => downloadAppointmentSlipImage(submitted)}
               className="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition"
             >
               📥 Download Image
