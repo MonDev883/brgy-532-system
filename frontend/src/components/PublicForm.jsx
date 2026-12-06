@@ -49,8 +49,6 @@ const TYPES = [
   },
 ];
 
-
-
 const DEFAULT_TIME_SLOTS = [
   "Morning Batch • 08:00 AM - 09:00 AM",
   "Morning Batch • 10:00 AM - 11:00 AM",
@@ -125,8 +123,6 @@ function EasyDateSelect({ value, onChange, selectClass }) {
   const [m, setM] = useState(parts[1] || "")
   const [d, setD] = useState(parts[2] || "")
 
-  // NEW FIX: Listen to the parent form. If the parent resets the value to empty, 
-  // clear out these dropdowns automatically!
   useEffect(() => {
     if (!value) {
       setY("");
@@ -154,48 +150,6 @@ function EasyDateSelect({ value, onChange, selectClass }) {
       onChange("")
     }
   }
-
-  return (
-    <div className="grid grid-cols-3 gap-2.5">
-      <select
-        value={displayM}
-        onChange={(e) => handlePartChange("m", e.target.value)}
-        className={selectClass}
-      >
-        <option value="">Month</option>
-        {MONTHS.map((mo) => (
-          <option key={mo.val} value={mo.val}>
-            {mo.label}
-          </option>
-        ))}
-      </select>
-      <select
-        value={displayD}
-        onChange={(e) => handlePartChange("d", e.target.value)}
-        className={selectClass}
-      >
-        <option value="">Day</option>
-        {DAYS.map((da) => (
-          <option key={da} value={da}>
-            {Number(da)}
-          </option>
-        ))}
-      </select>
-      <select
-        value={displayY}
-        onChange={(e) => handlePartChange("y", e.target.value)}
-        className={selectClass}
-      >
-        <option value="">Year</option>
-        {YEARS.map((yr) => (
-          <option key={yr} value={yr}>
-            {yr}
-          </option>
-        ))}
-      </select>
-    </div>
-  )
-}
 
   return (
     <div className="grid grid-cols-3 gap-2.5">
@@ -294,13 +248,12 @@ function loadSealImage(src) {
 }
 
 function drawCanvasSeal(ctx, img, x, y, radius, fallbackText, padding = 0) {
-  // 1. Draw the outer ring (Yellow Border + White Background)
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fillStyle = "#ffffff";
   ctx.fill();
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "#fbbf24"; // Amber/Yellow border
+  ctx.strokeStyle = "#fbbf24";
   ctx.stroke();
   ctx.closePath();
 
@@ -309,28 +262,22 @@ function drawCanvasSeal(ctx, img, x, y, radius, fallbackText, padding = 0) {
 
   if (img && img.complete && imgW > 0) {
     ctx.save();
-
-    // 2. Create the circular clipping mask so the image stays strictly inside the border
     ctx.beginPath();
     ctx.arc(x, y, radius - 1.5, 0, Math.PI * 2);
     ctx.clip();
 
-    // 3. THE FIX: Calculate scale to maintain a perfect aspect ratio (no oblong squishing)
     const targetSize = (radius * 2) - padding;
     const scale = Math.max(targetSize / imgW, targetSize / imgH);
 
     const drawWidth = imgW * scale;
     const drawHeight = imgH * scale;
 
-    // 4. Center the correctly proportioned image
     const drawX = x - (drawWidth / 2);
     const drawY = y - (drawHeight / 2);
 
     ctx.drawImage(img, drawX, drawY, drawWidth, drawHeight);
-
     ctx.restore();
   } else {
-    // Fallback text if the image fails to load
     ctx.fillStyle = "#0B2C6B";
     ctx.font = "bold 11px Arial";
     ctx.textAlign = "center";
@@ -339,13 +286,10 @@ function drawCanvasSeal(ctx, img, x, y, radius, fallbackText, padding = 0) {
   }
 }
 
-
-
 function CustomDropdown({ value, onChange, options }) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
-  // Close dropdown if user clicks outside of it
   useEffect(() => {
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
@@ -358,7 +302,6 @@ function CustomDropdown({ value, onChange, options }) {
 
   return (
     <div className="relative w-full" ref={dropdownRef}>
-      {/* The visible "Select" box */}
       <div
         onClick={() => setIsOpen(!isOpen)}
         className={`w-full px-4 py-3 rounded-xl border text-sm font-semibold cursor-pointer flex justify-between items-center transition-all select-none ${isOpen
@@ -370,7 +313,6 @@ function CustomDropdown({ value, onChange, options }) {
         <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
       </div>
 
-      {/* The Custom Dropdown Menu */}
       {isOpen && (
         <div className="absolute z-50 w-full mt-2 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden py-1">
           {options.map((opt) => (
@@ -394,19 +336,15 @@ function CustomDropdown({ value, onChange, options }) {
   );
 }
 
-
-
 export default function PublicForm({ onSecretary }) {
-  // Pull everything from the global Context cloud instead of props
   const {
     settings,
     applications,
     setApplications,
-    residentsList: residents,          // Aliased to match your existing code
-    API_URL: apiUrl,                   // Aliased
-    fetchBackendData: onRefreshBackend // Aliased
+    residentsList: residents,
+    API_URL: apiUrl,
+    fetchBackendData: onRefreshBackend
   } = useBarangay();
-
 
   const [selectedType, setSelectedType] = useState(null)
   const [docType, setDocType] = useState(certificateTypes[0])
@@ -437,11 +375,8 @@ export default function PublicForm({ onSecretary }) {
   const [slipImageUrl, setSlipImageUrl] = useState(null);
   const [isMessenger, setIsMessenger] = useState(false);
 
-
   useEffect(() => {
     const ua = navigator.userAgent || navigator.vendor || window.opera;
-
-    // Detect Facebook and Messenger in-app browsers
     const isFbBrowser =
       ua.indexOf("FBAN") > -1 ||
       ua.indexOf("FBAV") > -1 ||
@@ -453,13 +388,12 @@ export default function PublicForm({ onSecretary }) {
     }
   }, []);
 
-  //Reference to attach to the form 
   const formRef = useRef(null);
-  //SelectedType and smooth scrool to the form
+
   useEffect(() => {
     if (selectedType && formRef.current) {
       setTimeout(() => {
-        const headerOffset = 120; //Leaves space so your sticky header doesn't cover the title
+        const headerOffset = 120;
         const elementPosition = formRef.current.getBoundingClientRect().top;
         const offsetPosition = elementPosition + window.scrollY - headerOffset;
 
@@ -467,7 +401,7 @@ export default function PublicForm({ onSecretary }) {
           top: offsetPosition,
           behavior: "smooth"
         });
-      }, 50); // Tiny 50ms delay ensures React finishes drawing the form before measuring
+      }, 50);
     }
   }, [selectedType]);
 
@@ -668,20 +602,15 @@ export default function PublicForm({ onSecretary }) {
   }, [submitted]);
 
   const resetForm = () => {
-    // 1. Reset submission UI
     setSubmitted(null);
     setSlipImageUrl(null);
     setError("");
-
-    // 2. Clear Personal Information
     setFullName("");
-    setDob(""); // or null, depending on your initial state
+    setDob(""); 
     setMobile("");
     setHouseNo("");
     setStreet("");
-    setDateStarted(""); // or null
-
-    // 3. Clear Dynamic Details (Educational, Medical, Certificate)
+    setDateStarted(""); 
     setDocType("");
     setAppType("New Application");
     setPurpose("");
@@ -690,14 +619,10 @@ export default function PublicForm({ onSecretary }) {
     setSchoolYear("");
     setHospital("");
     setDiagnosis("");
-
-    // 4. Clear Requirements & Schedule
     setCheckedReq([]);
     setReqNotes({});
     setChosenDate("");
     setChosenTime("");
-
-    // Optional: If you want to return the user to the main "What do you need?" menu
     setSelectedType(null);
   };
 
@@ -705,10 +630,8 @@ export default function PublicForm({ onSecretary }) {
     e.preventDefault();
     setError("");
 
-    // START LOADING STATE HERE
     setIsSubmitting(true);
 
-    // 0. DUPLICATE NAME & TYPE VALIDATION
     const isDuplicate = applications.some(
       (app) =>
         app.fullName?.toLowerCase().trim() === fullName.toLowerCase().trim() &&
@@ -717,7 +640,6 @@ export default function PublicForm({ onSecretary }) {
     );
 
     if (isDuplicate) {
-      // RELEASE LOADING STATE BEFORE RETURNING
       setIsSubmitting(false);
       return setError(
         `You already have an active ${selectedType === "certificate" ? "Certificate request" : selectedType + " Assistance application"
@@ -725,7 +647,6 @@ export default function PublicForm({ onSecretary }) {
       );
     }
 
-    // 1. Chain validations using a ternary operator
     const validationError =
       !fullName || !dob || !mobile || !houseNo || !street || !dateStarted || !chosenDate || !chosenTime
         ? "Please complete all required fields (including Schedule Date & Time)."
@@ -744,19 +665,15 @@ export default function PublicForm({ onSecretary }) {
                     : null;
 
     if (validationError) {
-      // RELEASE LOADING STATE BEFORE RETURNING
       setIsSubmitting(false);
       return setError(validationError);
     }
 
-    // 2. Handle zero slots
     if (selectedType !== "certificate" && remaining <= 0) {
-      // RELEASE LOADING STATE BEFORE RETURNING
       setIsSubmitting(false);
       return setShowZeroSlots(true);
     }
 
-    // 3. Resident 6-month check
     const foundResident = residents.find(
       (r) => r.fullName?.toLowerCase().trim() === fullName.toLowerCase().trim()
     );
@@ -767,12 +684,10 @@ export default function PublicForm({ onSecretary }) {
 
     const months = getMonthsBetween(startToCheck, new Date().toISOString().slice(0, 10));
     if (months < 6) {
-      // RELEASE LOADING STATE BEFORE RETURNING
       setIsSubmitting(false);
       return setError(`Not eligible yet. You have lived in Barangay 532 for ${months} month(s). You need 6 months.`);
     }
 
-    // 4. Generate Prefix & Reference No
     const prefix =
       selectedType === "certificate" ? "BRGY532"
         : selectedType === "educational" ? "EDU532"
@@ -781,7 +696,6 @@ export default function PublicForm({ onSecretary }) {
 
     const ref = `${prefix}-2026-${String(applications.length + 1).padStart(4, "0")}`;
 
-    // 5. Build Payload
     const newApp = {
       ref,
       type: selectedType,
@@ -805,7 +719,6 @@ export default function PublicForm({ onSecretary }) {
       requirementNotes: reqNotes,
     };
 
-    // 6. Submit to MongoDB
     try {
       const res = await fetch(`${apiUrl}/requests`, {
         method: "POST",
@@ -816,12 +729,10 @@ export default function PublicForm({ onSecretary }) {
       const data = await res.json();
 
       if (!res.ok) {
-        // RELEASE LOADING STATE BEFORE RETURNING
         setIsSubmitting(false);
         return setError(data.message || "Server error: Failed to submit application.");
       }
 
-      // Success
       setApplications([...applications, data]);
       setSubmitted(data);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -833,12 +744,10 @@ export default function PublicForm({ onSecretary }) {
     } catch (err) {
       setError("Cannot connect to the server. Please check your internet connection and try again.");
     } finally {
-      // RELEASE LOADING STATE NO MATTER WHAT HAPPENS (SUCCESS OR FAIL)
       setIsSubmitting(false);
     }
   }
 
-  // UPDATED: Modern, softer CSS variables
   const labelClass = "block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-2"
   const inputClass = "w-full px-4 py-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2C6B] focus:border-transparent transition-all"
   const cardBoxClass = "w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm"
@@ -858,37 +767,6 @@ export default function PublicForm({ onSecretary }) {
       console.error("Download error:", err);
       alert("Failed to download. Please press and hold the image on your screen to save it.");
     }
-  };
-
-const resetForm = () => {
-    // 1. Reset submission UI
-    setSubmitted(null);
-    setSlipImageUrl(null);
-    setError("");
-
-    // 2. Clear Personal Information
-    setFullName("");
-    setDob(""); 
-    setMobile("");
-    setHouseNo("");
-    setStreet("");
-    setDateStarted(""); 
-
-    // 3. Clear Dynamic Details (Educational, Medical, Certificate)
-    setDocType("");
-    setAppType("New Application");
-    setPurpose("");
-    setSchoolName("");
-    setGrade("");
-    setSchoolYear("");
-    setHospital("");
-    setDiagnosis("");
-
-    // 4. Clear Requirements & Schedule
-    setCheckedReq([]);
-    setReqNotes({});
-    setChosenDate("");
-    setChosenTime("");
   };
 
   if (submitted) {
@@ -949,7 +827,6 @@ const resetForm = () => {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8 print:hidden">
-            {/* IN-APP BROWSER SECURE DOWNLOAD BUTTON */}
             {slipImageUrl ? (
               <button
                 type="button"
@@ -982,12 +859,10 @@ const resetForm = () => {
     )
   }
 
-  // IF USER IS IN MESSENGER, SHOW THIS FULL-SCREEN WARNING INSTEAD OF THE APP
   if (isMessenger) {
     return (
       <div className="bg-slate-800 min-h-screen p-6 font-sans flex flex-col items-center justify-center text-center">
         <div className="max-w-md mx-auto bg-white rounded-3xl p-8 sm:p-10 shadow-2xl relative overflow-hidden">
-          {/* Top accent bar */}
           <div className="absolute top-0 left-0 right-0 h-3 bg-red-500"></div>
 
           <div className="text-5xl mb-4">⚠️</div>
@@ -1017,14 +892,11 @@ const resetForm = () => {
 
   return (
     <div className="bg-slate-50 min-h-screen pb-16 font-sans text-slate-900">
-      {/* HEADER */}
       <div onClick={handleLogoClick} className="sticky top-0 z-50 bg-[#0B2C6B] text-white border-b-4 border-amber-400 shadow-md cursor-pointer select-none">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-5 flex flex-col md:flex-row items-center justify-between gap-4">
 
-          {/* LEFT SIDE: All 4 Logos + Text */}
           <div className="flex flex-col md:flex-row items-center gap-4 lg:gap-6 w-full">
 
-            {/* All 4 Logos Grouped Together (Wraps on very small screens) */}
             <div className="flex flex-wrap justify-center items-center gap-2 shrink-0">
               <SealBadge src="/asensadong-532.png" alt="Asensadong 532" fallbackText="532" padding="p-0.5" />
               <SealBadge src="/brgy532-seal.png" alt="Barangay 532 Seal" fallbackText="BRGY 532" padding="p-0.2" />
@@ -1032,7 +904,6 @@ const resetForm = () => {
               <SealBadge src="/bagong-pilipinas.webp" alt="Bagong Pilipinas" fallbackText="BP" padding="p-2" />
             </div>
 
-            {/* Text Block */}
             <div className="text-center md:text-left">
               <p className="text-[10px] tracking-[0.15em] text-amber-300 m-0 font-bold uppercase sm:block">Republic of the Philippines • City of Manila</p>
               <h1 className="text-xl sm:text-2xl lg:text-3xl font-black my-0.5 tracking-tight">BARANGAY 532, ZONE 53</h1>
@@ -1042,10 +913,9 @@ const resetForm = () => {
 
         </div>
       </div>
-      {/* MAIN CONTAINER (WIDER 1440px FOR LARGE SCREENS) */}
+      
       <div className="max-w-[1440px] mx-auto px-4 sm:px-8 space-y-10 pt-10">
 
-        {/* HERO TITLE & TRACKING BOX ALIGNED TOGETHER */}
         <div className="flex flex-col lg:flex-row gap-8 justify-between items-start">
           <div className="flex-1 max-w-3xl">
             <p className="text-[11px] lg:text-xs tracking-[0.15em] text-amber-600 font-extrabold m-0 uppercase mb-2">
@@ -1059,12 +929,11 @@ const resetForm = () => {
             </p>
           </div>
 
-          {/* TRACKING COMPONENT */}
           <div className="w-full lg:w-[420px] shrink-0">
             <TrackingBox applications={applications} selectedType={selectedType} />
           </div>
         </div>
-        {/* MODERN "WHAT DO YOU NEED?" CARDS */}
+        
         <div>
           <h3 className="text-slate-900 text-lg font-black m-0 mb-4 tracking-tight">
             What do you need?
@@ -1083,7 +952,28 @@ const resetForm = () => {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => { setSelectedType(t.id); setCheckedReq([]); setError(""); setAppType("New Application"); }}
+                  onClick={() => { 
+                    setSelectedType(t.id); 
+                    setFullName("");
+                    setDob("");
+                    setMobile("");
+                    setHouseNo("");
+                    setStreet("");
+                    setDateStarted("");
+                    setDocType(certificateTypes[0]);
+                    setPurpose("");
+                    setSchoolName("");
+                    setGrade("");
+                    setSchoolYear("2025–2026");
+                    setHospital("");
+                    setDiagnosis("");
+                    setCheckedReq([]); 
+                    setReqNotes({});
+                    setChosenDate("");
+                    setChosenTime(DEFAULT_TIME_SLOTS[0]);
+                    setError(""); 
+                    setAppType("New Application"); 
+                  }}
                   className={`text-left p-6 lg:p-8 rounded-3xl transition-all duration-200 flex flex-col justify-between min-h-[220px] group outline-none ${isSelected
                     ? "bg-[#0B2C6B] shadow-xl ring-2 ring-[#0B2C6B] ring-offset-4 ring-offset-slate-50 border-transparent transform scale-[1.02]"
                     : "bg-white border border-slate-200 hover:border-[#0B2C6B]/30 hover:shadow-md shadow-sm"
@@ -1121,7 +1011,6 @@ const resetForm = () => {
           </div>
         </div>
 
-        {/* FRIENDLY EMPTY STATE OR STACKED FORM */}
         {!selectedType ? (
           <div className="bg-slate-200/40 rounded-3xl border-2 border-slate-300 border-dashed text-center flex flex-col items-center justify-center py-20 px-4 transition-all">
             <div className="w-16 h-16 bg-white rounded-full shadow-sm flex items-center justify-center text-3xl mb-4">
@@ -1136,7 +1025,6 @@ const resetForm = () => {
           </div>
         ) : (
           <form ref={formRef} onSubmit={handleSubmit} className="space-y-8 pb-10">
-            {/* PERSONAL INFORMATION */}
             <div className={cardBoxClass}>
               <div className="border-b border-slate-100 pb-4 mb-6">
                 <h3 className="m-0 text-[#0B2C6B] text-xl font-black tracking-tight">Personal Information</h3>
@@ -1197,8 +1085,6 @@ const resetForm = () => {
                 </div>
               </div>
 
-
-              {/* DYNAMIC TRACK DETAILS */}
               {selectedType === "certificate" && (
                 <div className="border-t border-slate-100 mt-8 pt-6">
                   <h4 className="m-0 mb-4 text-[#0B2C6B] text-sm font-black tracking-wide uppercase">Certificate Details</h4>
@@ -1269,7 +1155,6 @@ const resetForm = () => {
               )}
             </div>
 
-            {/* REQUIREMENTS CHECKLIST */}
             {selectedType !== "certificate" && (
               <div className={cardBoxClass}>
                 <div className="border-b border-slate-100 pb-4 mb-6">
@@ -1290,7 +1175,6 @@ const resetForm = () => {
               </div>
             )}
 
-            {/* SCHEDULE & SUBMIT */}
             <div className={cardBoxClass}>
               <div className="border-b border-slate-100 pb-4 mb-6">
                 <h3 className="m-0 text-[#0B2C6B] text-xl font-black tracking-tight">Schedule Your Visit</h3>
@@ -1361,7 +1245,6 @@ const resetForm = () => {
           </form>
         )}
 
-        {/* FOOTER */}
         <div className="text-center pt-2 text-xs text-slate-400 font-medium">
           <p className="m-0 mb-2">🏛️ Barangay 532, Zone 53 – Sampaloc, Manila • 📞 Visit the Barangay Hall on your chosen date</p>
           <button type="button" onClick={onSecretary} className="text-slate-400 hover:text-[#0B2C6B] underline text-xs cursor-pointer bg-transparent border-0 font-bold transition-colors">
@@ -1370,7 +1253,6 @@ const resetForm = () => {
         </div>
       </div>
 
-      {/* ZERO SLOTS MODAL */}
       {showZeroSlots && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 transition-all">
           <div className="bg-white p-8 rounded-3xl max-w-sm text-center shadow-2xl border border-slate-200 transform scale-100">
