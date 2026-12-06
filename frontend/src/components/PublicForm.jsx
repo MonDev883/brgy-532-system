@@ -125,6 +125,16 @@ function EasyDateSelect({ value, onChange, selectClass }) {
   const [m, setM] = useState(parts[1] || "")
   const [d, setD] = useState(parts[2] || "")
 
+  // NEW FIX: Listen to the parent form. If the parent resets the value to empty, 
+  // clear out these dropdowns automatically!
+  useEffect(() => {
+    if (!value) {
+      setY("");
+      setM("");
+      setD("");
+    }
+  }, [value]);
+
   const displayY = value ? value.split("-")[0] : y
   const displayM = value ? value.split("-")[1] : m
   const displayD = value ? value.split("-")[2] : d
@@ -144,6 +154,48 @@ function EasyDateSelect({ value, onChange, selectClass }) {
       onChange("")
     }
   }
+
+  return (
+    <div className="grid grid-cols-3 gap-2.5">
+      <select
+        value={displayM}
+        onChange={(e) => handlePartChange("m", e.target.value)}
+        className={selectClass}
+      >
+        <option value="">Month</option>
+        {MONTHS.map((mo) => (
+          <option key={mo.val} value={mo.val}>
+            {mo.label}
+          </option>
+        ))}
+      </select>
+      <select
+        value={displayD}
+        onChange={(e) => handlePartChange("d", e.target.value)}
+        className={selectClass}
+      >
+        <option value="">Day</option>
+        {DAYS.map((da) => (
+          <option key={da} value={da}>
+            {Number(da)}
+          </option>
+        ))}
+      </select>
+      <select
+        value={displayY}
+        onChange={(e) => handlePartChange("y", e.target.value)}
+        className={selectClass}
+      >
+        <option value="">Year</option>
+        {YEARS.map((yr) => (
+          <option key={yr} value={yr}>
+            {yr}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
 
   return (
     <div className="grid grid-cols-3 gap-2.5">
