@@ -376,6 +376,7 @@ export default function PublicForm({ onSecretary }) {
   const [checkedReq, setCheckedReq] = useState([])
   const [reqNotes, setReqNotes] = useState({})
   const [error, setError] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showZeroSlots, setShowZeroSlots] = useState(false)
   const [submitted, setSubmitted] = useState(null)
   const [logoClicks, setLogoClicks] = useState(0)
@@ -384,20 +385,21 @@ export default function PublicForm({ onSecretary }) {
   const [slipImageUrl, setSlipImageUrl] = useState(null);
   const [isMessenger, setIsMessenger] = useState(false);
 
-  useEffect(() => {
-  const ua = navigator.userAgent || navigator.vendor || window.opera;
-  
-  // Detect Facebook and Messenger in-app browsers
-  const isFbBrowser = 
-    ua.indexOf("FBAN") > -1 || 
-    ua.indexOf("FBAV") > -1 || 
-    ua.indexOf("Messenger") > -1 || 
-    ua.indexOf("FB_IAB") > -1;
 
-  if (isFbBrowser) {
-    setIsMessenger(true);
-  }
-}, []);
+  useEffect(() => {
+    const ua = navigator.userAgent || navigator.vendor || window.opera;
+
+    // Detect Facebook and Messenger in-app browsers
+    const isFbBrowser =
+      ua.indexOf("FBAN") > -1 ||
+      ua.indexOf("FBAV") > -1 ||
+      ua.indexOf("Messenger") > -1 ||
+      ua.indexOf("FB_IAB") > -1;
+
+    if (isFbBrowser) {
+      setIsMessenger(true);
+    }
+  }, []);
 
   //Reference to attach to the form 
   const formRef = useRef(null);
@@ -498,127 +500,129 @@ export default function PublicForm({ onSecretary }) {
     }
   }
 
- useEffect(() => {
-  if (!submitted) return;
+  useEffect(() => {
+    if (!submitted) return;
 
-  async function prepareImage() {
-    try {
-      const canvas = document.createElement("canvas");
-      const scale = 3;
-      canvas.width = 750 * scale;
-      canvas.height = 520 * scale;
-      const ctx = canvas.getContext("2d");
-      ctx.scale(scale, scale);
+    async function prepareImage() {
+      try {
+        const canvas = document.createElement("canvas");
+        const scale = 3;
+        canvas.width = 750 * scale;
+        canvas.height = 520 * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.scale(scale, scale);
 
-      const [brgySeal, manilaSeal, bpLogo, asensadoLogo] = await Promise.all([
-        loadSealImage("/brgy532-seal.png"),
-        loadSealImage("/manila-seal.jpg"),
-        loadSealImage("/bagong-pilipinas.webp"),
-        loadSealImage("/asensadong-532.png"),
-      ]);
+        const [brgySeal, manilaSeal, bpLogo, asensadoLogo] = await Promise.all([
+          loadSealImage("/brgy532-seal.png"),
+          loadSealImage("/manila-seal.jpg"),
+          loadSealImage("/bagong-pilipinas.webp"),
+          loadSealImage("/asensadong-532.png"),
+        ]);
 
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#0B2C6B";
-      ctx.fillRect(0, 0, canvas.width, 100);
-      ctx.fillStyle = "#FACC15";
-      ctx.fillRect(0, 100, canvas.width, 6);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#0B2C6B";
+        ctx.fillRect(0, 0, canvas.width, 100);
+        ctx.fillStyle = "#FACC15";
+        ctx.fillRect(0, 100, canvas.width, 6);
 
-      drawCanvasSeal(ctx, brgySeal, 48, 50, 26, "BRGY", 2);
-      drawCanvasSeal(ctx, manilaSeal, 108, 50, 26, "MANILA", 2);
-      drawCanvasSeal(ctx, bpLogo, 168, 50, 26, "BP", 18);
-      drawCanvasSeal(ctx, asensadoLogo, 228, 50, 26, "532", 2);
+        drawCanvasSeal(ctx, brgySeal, 48, 50, 26, "BRGY", 2);
+        drawCanvasSeal(ctx, manilaSeal, 108, 50, 26, "MANILA", 2);
+        drawCanvasSeal(ctx, bpLogo, 168, 50, 26, "BP", 18);
+        drawCanvasSeal(ctx, asensadoLogo, 228, 50, 26, "532", 2);
 
-      ctx.textBaseline = "alphabetic";
-      ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.textAlign = "left";
 
-      ctx.fillStyle = "#FDE68A";
-      ctx.font = "bold 12px Arial, sans-serif";
-      ctx.fillText("REPUBLIC OF THE PHILIPPINES • CITY OF MANILA", 270, 32);
+        ctx.fillStyle = "#FDE68A";
+        ctx.font = "bold 12px Arial, sans-serif";
+        ctx.fillText("REPUBLIC OF THE PHILIPPINES • CITY OF MANILA", 270, 32);
 
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 20px Arial, sans-serif";
-      ctx.fillText("BARANGAY 532, ZONE 53 – SAMPALOC, MANILA", 270, 60);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 20px Arial, sans-serif";
+        ctx.fillText("BARANGAY 532, ZONE 53 – SAMPALOC, MANILA", 270, 60);
 
-      ctx.fillStyle = "#cbd5e1";
-      ctx.font = "12px Arial, sans-serif";
-      ctx.fillText("OFFICIAL APPOINTMENT SLIP & CLAIM STUB", 270, 82);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "12px Arial, sans-serif";
+        ctx.fillText("OFFICIAL APPOINTMENT SLIP & CLAIM STUB", 270, 82);
 
-      ctx.fillStyle = "#f8fafc";
-      ctx.strokeStyle = "#0B2C6B";
-      ctx.lineWidth = 2;
-      ctx.fillRect(45, 125, 750 - 90, 90);
-      ctx.strokeRect(45, 125, 750 - 90, 90);
+        ctx.fillStyle = "#f8fafc";
+        ctx.strokeStyle = "#0B2C6B";
+        ctx.lineWidth = 2;
+        ctx.fillRect(45, 125, 750 - 90, 90);
+        ctx.strokeRect(45, 125, 750 - 90, 90);
 
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#64748b";
-      ctx.font = "bold 12px Arial, sans-serif";
-      ctx.fillText("OFFICIAL REFERENCE NUMBER", 750 / 2, 150);
-      ctx.fillStyle = "#0B2C6B";
-      ctx.font = "bold 36px Courier New, monospace";
-      ctx.fillText(submitted.ref, 750 / 2, 195);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#64748b";
+        ctx.font = "bold 12px Arial, sans-serif";
+        ctx.fillText("OFFICIAL REFERENCE NUMBER", 750 / 2, 150);
+        ctx.fillStyle = "#0B2C6B";
+        ctx.font = "bold 36px Courier New, monospace";
+        ctx.fillText(submitted.ref, 750 / 2, 195);
 
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 16px Arial, sans-serif";
-      const reqTitle =
-        submitted.type === "certificate"
-          ? `CERTIFICATE REQUEST (${submitted.docType})`
-          : `${submitted.type.toUpperCase()} ASSISTANCE`;
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 16px Arial, sans-serif";
+        const reqTitle =
+          submitted.type === "certificate"
+            ? `CERTIFICATE REQUEST (${submitted.docType})`
+            : `${submitted.type.toUpperCase()} ASSISTANCE`;
 
-      ctx.fillText(`Applicant Name:  ${submitted.fullName}`, 50, 250);
-      ctx.fillText(`Transaction:     ${reqTitle}`, 50, 280);
-      ctx.fillStyle = "#0B2C6B";
-      ctx.font = "bold 16px Arial, sans-serif";
-      ctx.fillText(`Schedule Date:   ${submitted.chosenDate}`, 50, 310);
-      ctx.fillText(`Time Batch:      ${submitted.chosenTime || "Morning Batch • 08:00 AM - 09:00 AM"}`, 50, 340);
+        ctx.fillText(`Applicant Name:  ${submitted.fullName}`, 50, 250);
+        ctx.fillText(`Transaction:     ${reqTitle}`, 50, 280);
+        ctx.fillStyle = "#0B2C6B";
+        ctx.font = "bold 16px Arial, sans-serif";
+        ctx.fillText(`Schedule Date:   ${submitted.chosenDate}`, 50, 310);
+        ctx.fillText(`Time Batch:      ${submitted.chosenTime || "Morning Batch • 08:00 AM - 09:00 AM"}`, 50, 340);
 
-      ctx.fillStyle = "#eff6ff";
-      ctx.strokeStyle = "#93c5fd";
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(45, 360, 750 - 90, 125);
-      ctx.strokeRect(45, 360, 750 - 90, 125);
+        ctx.fillStyle = "#eff6ff";
+        ctx.strokeStyle = "#93c5fd";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(45, 360, 750 - 90, 125);
+        ctx.strokeRect(45, 360, 750 - 90, 125);
 
-      ctx.fillStyle = "#0B2C6B";
-      ctx.font = "bold 14px Arial, sans-serif";
-      if (submitted.type === "certificate") {
-        ctx.fillText("IMPORTANT REMINDER FOR PICKUP:", 60, 387);
-        ctx.fillStyle = "#1e293b";
-        ctx.font = "14px Arial, sans-serif";
-        ctx.fillText("• Please present this Claim Stub (or screenshot) and 1 Valid ID", 60, 415);
-        ctx.fillText("  when claiming your document at Barangay Hall 532.", 60, 437);
-      } else {
-        ctx.fillText(`REQUIREMENTS TO BRING ON ${submitted.chosenDate}:`, 60, 387);
-        ctx.fillStyle = "#1e293b";
-        ctx.font = "14px Arial, sans-serif";
-        (submitted.requirements || []).slice(0, 4).forEach((req, idx) => {
-          ctx.fillText(`✓  ${req}`, 65, 413 + idx * 22);
-        });
-      }
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#64748b";
-      ctx.font = "bold 12px Arial, sans-serif";
-      ctx.fillText("Present this slip at Barangay Hall 532 on your scheduled date & time.", canvas.width / 2, 520);
-
-      canvas.toBlob((blob) => {
-        if (blob) {
-          setSlipImageUrl(window.URL.createObjectURL(blob));
+        ctx.fillStyle = "#0B2C6B";
+        ctx.font = "bold 14px Arial, sans-serif";
+        if (submitted.type === "certificate") {
+          ctx.fillText("IMPORTANT REMINDER FOR PICKUP:", 60, 387);
+          ctx.fillStyle = "#1e293b";
+          ctx.font = "14px Arial, sans-serif";
+          ctx.fillText("• Please present this Claim Stub (or screenshot) and 1 Valid ID", 60, 415);
+          ctx.fillText("  when claiming your document at Barangay Hall 532.", 60, 437);
+        } else {
+          ctx.fillText(`REQUIREMENTS TO BRING ON ${submitted.chosenDate}:`, 60, 387);
+          ctx.fillStyle = "#1e293b";
+          ctx.font = "14px Arial, sans-serif";
+          (submitted.requirements || []).slice(0, 4).forEach((req, idx) => {
+            ctx.fillText(`✓  ${req}`, 65, 413 + idx * 22);
+          });
         }
-      }, "image/png");
-    } catch (error) {
-      console.error("Image generation failed:", error);
-    }
-  }
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#64748b";
+        ctx.font = "bold 12px Arial, sans-serif";
+        ctx.fillText("Present this slip at Barangay Hall 532 on your scheduled date & time.", canvas.width / 2, 520);
 
-  prepareImage();
-}, [submitted]);
+        canvas.toBlob((blob) => {
+          if (blob) {
+            setSlipImageUrl(window.URL.createObjectURL(blob));
+          }
+        }, "image/png");
+      } catch (error) {
+        console.error("Image generation failed:", error);
+      }
+    }
+
+    prepareImage();
+  }, [submitted]);
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
 
+    // START LOADING STATE HERE
+    setIsSubmitting(true);
+
     // 0. DUPLICATE NAME & TYPE VALIDATION
-    // Check if the user already has an active application of the exact same type
     const isDuplicate = applications.some(
       (app) =>
         app.fullName?.toLowerCase().trim() === fullName.toLowerCase().trim() &&
@@ -627,13 +631,15 @@ export default function PublicForm({ onSecretary }) {
     );
 
     if (isDuplicate) {
+      // RELEASE LOADING STATE BEFORE RETURNING
+      setIsSubmitting(false);
       return setError(
         `You already have an active ${selectedType === "certificate" ? "Certificate request" : selectedType + " Assistance application"
         }. Please wait for it to be processed or claimed before submitting another one.`
       );
     }
 
-    // 1. Chain validations using a ternary operator for cleaner code
+    // 1. Chain validations using a ternary operator
     const validationError =
       !fullName || !dob || !mobile || !houseNo || !street || !dateStarted || !chosenDate || !chosenTime
         ? "Please complete all required fields (including Schedule Date & Time)."
@@ -651,10 +657,16 @@ export default function PublicForm({ onSecretary }) {
                     ? `This day is not available. Available days: ${activeDays.join(", ")}`
                     : null;
 
-    if (validationError) return setError(validationError);
+    if (validationError) {
+      // RELEASE LOADING STATE BEFORE RETURNING
+      setIsSubmitting(false);
+      return setError(validationError);
+    }
 
-    // 2. Handle zero slots (Separate because it opens a modal, not an error text)
+    // 2. Handle zero slots
     if (selectedType !== "certificate" && remaining <= 0) {
+      // RELEASE LOADING STATE BEFORE RETURNING
+      setIsSubmitting(false);
       return setShowZeroSlots(true);
     }
 
@@ -669,6 +681,8 @@ export default function PublicForm({ onSecretary }) {
 
     const months = getMonthsBetween(startToCheck, new Date().toISOString().slice(0, 10));
     if (months < 6) {
+      // RELEASE LOADING STATE BEFORE RETURNING
+      setIsSubmitting(false);
       return setError(`Not eligible yet. You have lived in Barangay 532 for ${months} month(s). You need 6 months.`);
     }
 
@@ -686,7 +700,6 @@ export default function PublicForm({ onSecretary }) {
       ref,
       type: selectedType,
       docType: selectedType === "certificate" ? docType : "",
-      // Merge Application Type with Purpose for Certificates only
       purpose: selectedType === "certificate" ? `${appType} - ${purpose}` : purpose,
       fullName,
       dob,
@@ -716,13 +729,16 @@ export default function PublicForm({ onSecretary }) {
 
       const data = await res.json();
 
-      if (!res.ok) return setError(data.message || "Server error: Failed to submit application.");
+      if (!res.ok) {
+        // RELEASE LOADING STATE BEFORE RETURNING
+        setIsSubmitting(false);
+        return setError(data.message || "Server error: Failed to submit application.");
+      }
 
       // Success
       setApplications([...applications, data]);
       setSubmitted(data);
       window.scrollTo({ top: 0, behavior: "smooth" });
-    
 
       if (onRefreshBackend) onRefreshBackend();
 
@@ -730,6 +746,9 @@ export default function PublicForm({ onSecretary }) {
 
     } catch (err) {
       setError("Cannot connect to the server. Please check your internet connection and try again.");
+    } finally {
+      // RELEASE LOADING STATE NO MATTER WHAT HAPPENS (SUCCESS OR FAIL)
+      setIsSubmitting(false);
     }
   }
 
@@ -738,10 +757,10 @@ export default function PublicForm({ onSecretary }) {
   const inputClass = "w-full px-4 py-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B2C6B] focus:border-transparent transition-all"
   const cardBoxClass = "w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm"
 
-const handleSecureDownload = async () => {
+  const handleSecureDownload = async () => {
     try {
       const fileName = `${submitted.ref}-Appointment-Slip.png`;
-      
+
       const link = document.createElement("a");
       link.href = slipImageUrl;
       link.download = fileName;
@@ -755,7 +774,7 @@ const handleSecureDownload = async () => {
     }
   };
 
- if (submitted) {
+  if (submitted) {
     return (
       <div className="bg-slate-100 min-h-screen p-6 font-sans">
         <div className="max-w-2xl mx-auto my-5 bg-white rounded-3xl p-8 sm:p-10 text-center shadow-md">
@@ -811,8 +830,8 @@ const handleSecureDownload = async () => {
               </ul>
             </div>
           )}
-          
-         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8 print:hidden">
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8 print:hidden">
             {/* IN-APP BROWSER SECURE DOWNLOAD BUTTON */}
             {slipImageUrl ? (
               <button
@@ -839,14 +858,14 @@ const handleSecureDownload = async () => {
             </button>
           </div>
 
-          <button type="button" onClick={() => { 
-            setSubmitted(null); 
-            setFullName(""); 
-            setMobile(""); 
-            setCheckedReq([]); 
-            setReqNotes({}); 
-            setChosenDate(""); 
-            setAppType("New Application"); 
+          <button type="button" onClick={() => {
+            setSubmitted(null);
+            setFullName("");
+            setMobile("");
+            setCheckedReq([]);
+            setReqNotes({});
+            setChosenDate("");
+            setAppType("New Application");
             setSlipImageUrl(null); // Resets the image for the next application
           }} className="mt-4 w-full py-4 bg-[#0B2C6B] hover:bg-blue-900 text-white rounded-xl font-bold text-sm transition print:hidden">
             Fill Another Application
@@ -856,19 +875,19 @@ const handleSecureDownload = async () => {
     )
   }
 
-// IF USER IS IN MESSENGER, SHOW THIS FULL-SCREEN WARNING INSTEAD OF THE APP
+  // IF USER IS IN MESSENGER, SHOW THIS FULL-SCREEN WARNING INSTEAD OF THE APP
   if (isMessenger) {
     return (
       <div className="bg-slate-800 min-h-screen p-6 font-sans flex flex-col items-center justify-center text-center">
         <div className="max-w-md mx-auto bg-white rounded-3xl p-8 sm:p-10 shadow-2xl relative overflow-hidden">
           {/* Top accent bar */}
           <div className="absolute top-0 left-0 right-0 h-3 bg-red-500"></div>
-          
+
           <div className="text-5xl mb-4">⚠️</div>
           <h2 className="text-[#0B2C6B] text-2xl font-black m-0 mb-3 tracking-tight">
             Action Required
           </h2>
-          
+
           <p className="text-slate-600 text-sm font-medium mb-6">
             You are currently using the Facebook Messenger browser, which <b>blocks file downloads</b>. You will not be able to save your Appointment Slip here.
           </p>
@@ -1221,8 +1240,15 @@ const handleSecureDownload = async () => {
                 </div>
               )}
 
-              <button type="submit" className="w-full py-4 bg-[#0B2C6B] hover:bg-blue-900 text-white rounded-xl text-base font-black tracking-wide cursor-pointer transition-all shadow-md hover:shadow-lg border-0">
-                Submit Application ›
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className={`w-full py-4 rounded-xl text-base font-black tracking-wide transition-all shadow-md border-0 ${isSubmitting
+                    ? "bg-slate-400 cursor-not-allowed text-slate-100"
+                    : "bg-[#0B2C6B] hover:bg-blue-900 text-white hover:shadow-lg cursor-pointer"
+                  }`}
+              >
+                {isSubmitting ? "Submitting..." : "Submit Application ›"}
               </button>
             </div>
           </form>
