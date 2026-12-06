@@ -615,6 +615,40 @@ export default function PublicForm({ onSecretary }) {
     prepareImage();
   }, [submitted]);
 
+  const resetForm = () => {
+    // 1. Reset submission UI
+    setSubmitted(null);
+    setSlipImageUrl(null);
+    setError("");
+
+    // 2. Clear Personal Information
+    setFullName("");
+    setDob(""); // or null, depending on your initial state
+    setMobile("");
+    setHouseNo("");
+    setStreet("");
+    setDateStarted(""); // or null
+
+    // 3. Clear Dynamic Details (Educational, Medical, Certificate)
+    setDocType("");
+    setAppType("New Application");
+    setPurpose("");
+    setSchoolName("");
+    setGrade("");
+    setSchoolYear("");
+    setHospital("");
+    setDiagnosis("");
+
+    // 4. Clear Requirements & Schedule
+    setCheckedReq([]);
+    setReqNotes({});
+    setChosenDate("");
+    setChosenTime("");
+
+    // Optional: If you want to return the user to the main "What do you need?" menu
+    setSelectedType(null);
+  };
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
@@ -774,6 +808,37 @@ export default function PublicForm({ onSecretary }) {
     }
   };
 
+const resetForm = () => {
+    // 1. Reset submission UI
+    setSubmitted(null);
+    setSlipImageUrl(null);
+    setError("");
+
+    // 2. Clear Personal Information
+    setFullName("");
+    setDob(""); 
+    setMobile("");
+    setHouseNo("");
+    setStreet("");
+    setDateStarted(""); 
+
+    // 3. Clear Dynamic Details (Educational, Medical, Certificate)
+    setDocType("");
+    setAppType("New Application");
+    setPurpose("");
+    setSchoolName("");
+    setGrade("");
+    setSchoolYear("");
+    setHospital("");
+    setDiagnosis("");
+
+    // 4. Clear Requirements & Schedule
+    setCheckedReq([]);
+    setReqNotes({});
+    setChosenDate("");
+    setChosenTime("");
+  };
+
   if (submitted) {
     return (
       <div className="bg-slate-100 min-h-screen p-6 font-sans">
@@ -857,17 +922,7 @@ export default function PublicForm({ onSecretary }) {
               📋 Copy Ref No.
             </button>
           </div>
-
-          <button type="button" onClick={() => {
-            setSubmitted(null);
-            setFullName("");
-            setMobile("");
-            setCheckedReq([]);
-            setReqNotes({});
-            setChosenDate("");
-            setAppType("New Application");
-            setSlipImageUrl(null); // Resets the image for the next application
-          }} className="mt-4 w-full py-4 bg-[#0B2C6B] hover:bg-blue-900 text-white rounded-xl font-bold text-sm transition print:hidden">
+          <button type="button" onClick={resetForm} className="mt-4 w-full py-4 bg-[#0B2C6B] hover:bg-blue-900 text-white rounded-xl font-bold text-sm transition print:hidden">
             Fill Another Application
           </button>
         </div>
@@ -1244,8 +1299,8 @@ export default function PublicForm({ onSecretary }) {
                 type="submit"
                 disabled={isSubmitting}
                 className={`w-full py-4 rounded-xl text-base font-black tracking-wide transition-all shadow-md border-0 ${isSubmitting
-                    ? "bg-slate-400 cursor-not-allowed text-slate-100"
-                    : "bg-[#0B2C6B] hover:bg-blue-900 text-white hover:shadow-lg cursor-pointer"
+                  ? "bg-slate-400 cursor-not-allowed text-slate-100"
+                  : "bg-[#0B2C6B] hover:bg-blue-900 text-white hover:shadow-lg cursor-pointer"
                   }`}
               >
                 {isSubmitting ? "Submitting..." : "Submit Application ›"}
