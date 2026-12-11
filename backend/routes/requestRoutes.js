@@ -75,7 +75,7 @@ router.patch('/:ref/status', protect, authorizeRoles('Secretary', 'Captain', 'St
     const { status: nextStatus, remarks } = req.body;
     const appDoc = await Application.findOne({ ref: req.params.ref });
 
-    if (!appDoc) {
+    if (!appDoc) {  
       return res.status(404).json({ message: 'Application not found.' });
     }
 

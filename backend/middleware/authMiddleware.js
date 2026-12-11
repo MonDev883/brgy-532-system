@@ -12,7 +12,7 @@ function protect(req, res, next) {
     req.admin = decoded; //The user's ID Role are now securely attached to the request
     next();
   } catch (err) {
-    res.status(401).json({ message: 'Invalid or expired token. '});
+    res.status(401).json({ message: 'Invalid or expired token. ' });
   }
 }
 
