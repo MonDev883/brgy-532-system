@@ -363,7 +363,7 @@ export default function PublicForm({ onSecretary }) {
   const [diagnosis, setDiagnosis] = useState("")
   const [note, setNote] = useState("")
   const [chosenDate, setChosenDate] = useState("")
-  const [chosenTime, setChosenTime] = useState(DEFAULT_TIME_SLOTS[0])
+  const [chosenTime, setChosenTime] = useState("")
   const [checkedReq, setCheckedReq] = useState([])
   const [reqNotes, setReqNotes] = useState({})
   const [error, setError] = useState("")
