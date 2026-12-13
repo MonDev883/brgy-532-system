@@ -1001,7 +1001,7 @@ export default function PublicForm({ onSecretary }) {
                     setCheckedReq([]);
                     setReqNotes({});
                     setChosenDate("");
-                    setChosenTime(DEFAULT_TIME_SLOTS[0]);
+                    setChosenTime("");
                     setError("");
                     setAppType("New Application");
                   }}
