@@ -31,7 +31,7 @@ A full-stack MERN web application that digitizes front-desk work at a barangay h
 ### Demo Admin Credentials
 To test the protected Secretary dashboard, certificate printing, and blotter logbook, log in using the general visitor account:
 * **Username:** `demo@brgy532.com`
-* **Password:** `Demo123|@` *(replace with the exact password you set if different)*
+* **Password:** `Demo123|@`
 * **Role:** Secretary (Full Admin)
 
 > **Note:** The demo uses fictional data only. Because the backend runs on Render's free tier, the server may take ~30–60 seconds to wake up on the first login attempt.
