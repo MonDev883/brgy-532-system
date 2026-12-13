@@ -606,11 +606,11 @@ export default function PublicForm({ onSecretary }) {
     setSlipImageUrl(null);
     setError("");
     setFullName("");
-    setDob(""); 
+    setDob("");
     setMobile("");
     setHouseNo("");
     setStreet("");
-    setDateStarted(""); 
+    setDateStarted("");
     setDocType("");
     setAppType("New Application");
     setPurpose("");
@@ -686,6 +686,36 @@ export default function PublicForm({ onSecretary }) {
     if (months < 6) {
       setIsSubmitting(false);
       return setError(`Not eligible yet. You have lived in Barangay 532 for ${months} month(s). You need 6 months.`);
+    }
+
+    const confirmation = await Swal.fire({
+      title: "Verify Your Residency Details",
+      html: `
+        <div style="text-align: left; font-size: 0.92rem; line-height: 1.5; color: #334155;">
+          <p style="margin-bottom: 10px;">
+            Please confirm that the details below are true and accurate:
+          </p>
+          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;">
+            <div><strong>Address:</strong> ${houseNo} ${street}, Barangay 532, Sampaloc, Manila</div>
+            <div><strong>Residency Start Date:</strong> ${startToCheck}</div>
+          </div>
+          <p>
+            <strong>Reminder:</strong> When you visit the Barangay Hall, staff will verify your residency and may ask for a <strong>relative, neighbor, or proof of address</strong> confirming that you actually reside at this exact location.
+          </p>
+        </div>
+      `,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#0B2C6B",
+      cancelButtonColor: "#64748b",
+      confirmButtonText: "Yes, details are true",
+      cancelButtonText: "Edit details",
+      reverseButtons: true,
+    });
+
+    if (!confirmation.isConfirmed) {
+      setIsSubmitting(false);
+      return;
     }
 
     const prefix =
@@ -913,7 +943,7 @@ export default function PublicForm({ onSecretary }) {
 
         </div>
       </div>
-      
+
       <div className="max-w-[1440px] mx-auto px-4 sm:px-8 space-y-10 pt-10">
 
         <div className="flex flex-col lg:flex-row gap-8 justify-between items-start">
@@ -933,7 +963,7 @@ export default function PublicForm({ onSecretary }) {
             <TrackingBox applications={applications} selectedType={selectedType} />
           </div>
         </div>
-        
+
         <div>
           <h3 className="text-slate-900 text-lg font-black m-0 mb-4 tracking-tight">
             What do you need?
@@ -952,8 +982,8 @@ export default function PublicForm({ onSecretary }) {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => { 
-                    setSelectedType(t.id); 
+                  onClick={() => {
+                    setSelectedType(t.id);
                     setFullName("");
                     setDob("");
                     setMobile("");
@@ -967,12 +997,12 @@ export default function PublicForm({ onSecretary }) {
                     setSchoolYear("2025–2026");
                     setHospital("");
                     setDiagnosis("");
-                    setCheckedReq([]); 
+                    setCheckedReq([]);
                     setReqNotes({});
                     setChosenDate("");
                     setChosenTime(DEFAULT_TIME_SLOTS[0]);
-                    setError(""); 
-                    setAppType("New Application"); 
+                    setError("");
+                    setAppType("New Application");
                   }}
                   className={`text-left p-6 lg:p-8 rounded-3xl transition-all duration-200 flex flex-col justify-between min-h-[220px] group outline-none ${isSelected
                     ? "bg-[#0B2C6B] shadow-xl ring-2 ring-[#0B2C6B] ring-offset-4 ring-offset-slate-50 border-transparent transform scale-[1.02]"
