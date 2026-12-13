@@ -4,6 +4,7 @@ import TrackingBox from "./TrackingBox"
 import { FileBadge, GraduationCap, HeartPulse, Banknote, ChevronDown } from "lucide-react";
 import { useBarangay } from "../context/BarangayContext";
 import toast from 'react-hot-toast';
+import Swal from "sweetalert2";
 
 // ADDED ICONS FOR MODERN LOOK
 const TYPES = [
