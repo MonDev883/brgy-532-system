@@ -6,6 +6,13 @@ import { useBarangay } from "../context/BarangayContext"
 import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
 
+const STAFF_ROLES = [
+  { value: "Staff", label: "General Staff" },
+  { value: "Secretary", label: "Barangay Secretary" },
+  { value: "Captain", label: "Punong Barangay (Captain)" },
+  { value: "Lupon", label: "Lupon Tagapamayapa" },
+];
+
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
 export const DEFAULT_TIME_SLOTS = [
