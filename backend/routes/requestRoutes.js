@@ -3,6 +3,7 @@ const { rateLimit } = require('express-rate-limit');
 const router = express.Router();
 const Application = require('../models/Application');
 const Setting = require('../models/Setting');
+const Resident = require('../models/Resident');
 
 // IMPORT YOUR SECURITY MIDDLEWARE
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
@@ -10,6 +11,64 @@ const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 const TERMINAL_STATUSES = ['Released', 'Rejected', 'Claimed'];
 
 const escapeRegex = (str = '') => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const normalizeName = (str = '') =>
+  String(str).trim().replace(/\s+/g, ' ').toLowerCase();
+
+const calculateMonthsOfResidency = (startDateVal) => {
+  if (!startDateVal) return 0;
+  const start = new Date(startDateVal);
+  if (Number.isNaN(start.getTime())) return 0;
+
+  const now = new Date();
+  const months =
+    (now.getFullYear() - start.getFullYear()) * 12 +
+    (now.getMonth() - start.getMonth());
+
+  return now.getDate() < start.getDate() ? months - 1 : months;
+};
+
+const matchesResidentName = (resident, fullName, reqFirstName, reqLastName) => {
+  const rFirst = normalizeName(resident.firstName);
+  const rMiddle = normalizeName(resident.middleName);
+  const rLast = normalizeName(resident.lastName);
+
+  if (!rFirst || !rLast) return false;
+
+  // Match directly if separate first/last names are sent
+  if (
+    typeof reqFirstName === 'string' &&
+    typeof reqLastName === 'string' &&
+    reqFirstName.trim() &&
+    reqLastName.trim()
+  ) {
+    return (
+      rFirst === normalizeName(reqFirstName) &&
+      rLast === normalizeName(reqLastName)
+    );
+  }
+
+  // Otherwise match against combined fullName (with or without middle name/initial)
+  const target = normalizeName(fullName).replace(/\./g, '');
+  const candidates = [
+    `${rFirst} ${rLast}`,
+    rMiddle ? `${rFirst} ${rMiddle} ${rLast}` : null,
+    rMiddle ? `${rFirst} ${rMiddle[0]} ${rLast}` : null,
+    `${rLast}, ${rFirst}`,
+    rMiddle ? `${rLast}, ${rFirst} ${rMiddle}` : null,
+  ]
+    .filter(Boolean)
+    .map((c) => normalizeName(c).replace(/\./g, ''));
+
+  if (candidates.includes(target)) return true;
+
+  // Also match if resident record has no middleName stored, but applicant typed one
+  if (!rMiddle && target.startsWith(`${rFirst} `) && target.endsWith(` ${rLast}`)) {
+    return true;
+  }
+
+  return false;
+};
 
 // 1. RATE LIMITERS FOR PUBLIC ENDPOINTS
 const publicTrackLimiter = rateLimit({
@@ -149,7 +208,8 @@ router.get('/track/:ref', publicTrackLimiter, async (req, res) => {
 
 // =========================================================================
 // PUBLIC ROUTE C: POST /api/requests
-// Validates required fields & slots, blocks duplicates, generates ref & forces status: "Pending"
+// Validates required fields & slots, blocks duplicates, silently checks RBI,
+// generates ref & forces status: "Pending"
 // =========================================================================
 router.post('/', publicSubmitLimiter, async (req, res) => {
   try {
@@ -188,8 +248,11 @@ router.post('/', publicSubmitLimiter, async (req, res) => {
 
     if (existingActive) {
       return res.status(409).json({
-        message: `You already have an active ${cleanData.type === 'certificate' ? 'Certificate request' : `${cleanData.type} Assistance application`
-          }. Please wait for it to be processed or claimed before submitting another one.`
+        message: `You already have an active ${
+          cleanData.type === 'certificate'
+            ? 'Certificate request'
+            : `${cleanData.type} Assistance application`
+        }. Please wait for it to be processed or claimed before submitting another one.`
       });
     }
 
@@ -212,7 +275,35 @@ router.post('/', publicSubmitLimiter, async (req, res) => {
       }
     }
 
-    // 3. Create with server-generated ref (retries up to 3x if two users submit simultaneously)
+    // 3. Silent backend residency verification against RBI masterlist (RA 10173 safe)
+    let residencyVerified = false;
+    let meetsSixMonthResidency = false;
+    let residencyStatus = 'Unlisted — Verify ID';
+    let matchedResidentId = null;
+
+    const sameDobResidents = await Resident.find({
+      dob: String(cleanData.dob).trim()
+    })
+      .select('_id firstName middleName lastName dateStarted dateStartedResidency')
+      .lean();
+
+    const matchedResident = sameDobResidents.find((r) =>
+      matchesResidentName(r, cleanData.fullName, req.body.firstName, req.body.lastName)
+    );
+
+    if (matchedResident) {
+      residencyVerified = true;
+      matchedResidentId = matchedResident._id;
+
+      const residencyStart =
+        matchedResident.dateStartedResidency || matchedResident.dateStarted;
+      meetsSixMonthResidency = calculateMonthsOfResidency(residencyStart) >= 6;
+      residencyStatus = meetsSixMonthResidency
+        ? 'Verified (6+ Months)'
+        : 'Verified (Under 6 Months)';
+    }
+
+    // 4. Create with server-generated ref (retries up to 3x if two users submit simultaneously)
     let saved = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
@@ -220,10 +311,14 @@ router.post('/', publicSubmitLimiter, async (req, res) => {
         saved = await Application.create({
           ...cleanData,
           ref,
-          status: 'Pending', 
+          status: 'Pending',
           isArchived: false,
           privacyConsent: true,
           privacyConsentAt: new Date(),
+          residencyVerified,
+          meetsSixMonthResidency,
+          residencyStatus,
+          matchedResidentId,
         });
         break;
       } catch (createErr) {
@@ -232,7 +327,16 @@ router.post('/', publicSubmitLimiter, async (req, res) => {
       }
     }
 
-    return res.status(201).json(saved);
+    // Return normal receipt to PublicForm without leaking internal RBI verification fields
+    const {
+      residencyVerified: _rv,
+      meetsSixMonthResidency: _m6,
+      residencyStatus: _rs,
+      matchedResidentId: _mrid,
+      ...publicReceipt
+    } = saved.toObject();
+
+    return res.status(201).json(publicReceipt);
   } catch (err) {
     if (err.name === 'ValidationError') {
       return res.status(400).json({ message: 'Invalid application data.', details: err.message });

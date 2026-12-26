@@ -124,6 +124,24 @@ const applicationSchema = new mongoose.Schema(
     type: Boolean,
     default: false,
   },
+  residencyVerified: {
+  type: Boolean,
+  default: false,
+},
+meetsSixMonthResidency: {
+  type: Boolean,
+  default: false,
+},
+residencyStatus: {
+  type: String,
+  enum: ['Verified (6+ Months)', 'Verified (Under 6 Months)', 'Unlisted — Verify ID'],
+  default: 'Unlisted — Verify ID',
+},
+matchedResidentId: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: 'Resident',
+  default: null,
+},
   },
   { timestamps: true }
 );

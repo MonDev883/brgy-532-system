@@ -341,7 +341,6 @@ export default function PublicForm({ onSecretary }) {
   const {
     settings,
     slotCounts,
-    setApplications,
     API_URL: apiUrl,
     fetchBackendData: onRefreshBackend
   } = useBarangay();
@@ -379,8 +378,6 @@ export default function PublicForm({ onSecretary }) {
   const [showZeroSlots, setShowZeroSlots] = useState(false)
   const [submitted, setSubmitted] = useState(null)
   const [logoClicks, setLogoClicks] = useState(0)
-  const [isCheckingResidency, setIsCheckingResidency] = useState(false);
-  const [residencyCheck, setResidencyCheck] = useState(null);
   const [appType, setAppType] = useState("New Application");
   const [slipImageUrl, setSlipImageUrl] = useState(null);
   const [isMessenger, setIsMessenger] = useState(false);
@@ -482,99 +479,6 @@ export default function PublicForm({ onSecretary }) {
     }
   }
 
-  function handleFirstNameChange(val) {
-    setFirstName(val);
-    setResidencyCheck(null);
-  }
-
-  function handleLastNameChange(val) {
-    setLastName(val);
-    setResidencyCheck(null);
-  }
-
-  function handleDobChange(val) {
-    setDob(val);
-    setResidencyCheck(null);
-  }
-
-  async function handleCheckResidency() {
-    if (!firstName.trim() || !lastName.trim() || !dob) {
-      setResidencyCheck({
-        status: "error",
-        message: "Please enter your First Name, Last Name, and Date of Birth first."
-      });
-      return;
-    }
-
-    setIsCheckingResidency(true);
-    setResidencyCheck(null);
-
-    try {
-      const res = await fetch(`${apiUrl}/residents/check-residency`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-          dob
-        })
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setResidencyCheck({
-          status: "error",
-          message: data.message || "Could not verify residency right now."
-        });
-        return;
-      }
-
-      if (!data.found) {
-        setResidencyCheck({
-          status: "not_found",
-          message:
-            "No matching Barangay 532 masterlist record found yet. You may still complete the form below for in-person verification at the Barangay Hall."
-        });
-        return;
-      }
-
-      if (!data.meetsSixMonthResidency) {
-        setResidencyCheck({
-          status: "under_six_months",
-          message:
-            "Not eligible yet. Your official Barangay 532 record shows less than 6 months of residency."
-        });
-        return;
-      }
-
-      if (data.autofill?.middleName) setMiddleName(data.autofill.middleName);
-      if (data.autofill?.houseNo) setHouseNo(data.autofill.houseNo);
-      if (data.autofill?.streetName) {
-        const matchedStreet = BRGY_STREETS.find(
-          (st) => st.toLowerCase() === data.autofill.streetName.trim().toLowerCase()
-        );
-        setStreet(matchedStreet || "Other");
-      }
-      if (data.autofill?.dateStarted) {
-        setDateStarted(data.autofill.dateStarted.slice(0, 10));
-      }
-
-      setResidencyCheck({
-        status: "verified",
-        message:
-          "Verified Barangay 532 Resident Found! Your eligible details have been auto-filled.",
-        dateStarted: data.autofill?.dateStarted || ""
-      });
-    } catch (err) {
-      setResidencyCheck({
-        status: "error",
-        message: "Cannot reach the server to verify residency. Please try again."
-      });
-    } finally {
-      setIsCheckingResidency(false);
-    }
-  }
   useEffect(() => {
     if (!submitted) return;
 
@@ -697,18 +601,17 @@ export default function PublicForm({ onSecretary }) {
     setFirstName("");
     setMiddleName("");
     setLastName("");
-    setResidencyCheck(null);
     setDob("");
     setMobile("");
     setHouseNo("");
     setStreet("");
     setDateStarted("");
-    setDocType("");
+    setDocType(certificateTypes[0]);
     setAppType("New Application");
     setPurpose("");
     setSchoolName("");
     setGrade("");
-    setSchoolYear("");
+    setSchoolYear("2025–2026");
     setHospital("");
     setDiagnosis("");
     setCheckedReq([]);
@@ -723,11 +626,10 @@ export default function PublicForm({ onSecretary }) {
     e.preventDefault();
 
     if (!privacyAgreed) {
-    toast.error("Please read and agree to the Data Privacy Notice (RA 10173) before submitting.");
-    return;
-  }
+      toast.error("Please read and agree to the Data Privacy Notice (RA 10173) before submitting.");
+      return;
+    }
     setError("");
-
     setIsSubmitting(true);
 
     const validationError =
@@ -757,17 +659,7 @@ export default function PublicForm({ onSecretary }) {
       return setShowZeroSlots(true);
     }
 
-    if (residencyCheck?.status === "under_six_months") {
-      setIsSubmitting(false);
-      return setError(
-        "Not eligible yet. Your official Barangay 532 record shows less than 6 months of residency."
-      );
-    }
-
-
-    const startToCheck = residencyCheck?.dateStarted || dateStarted;
-
-    const months = getMonthsBetween(startToCheck, new Date().toISOString().slice(0, 10));
+    const months = getMonthsBetween(dateStarted, new Date().toISOString().slice(0, 10));
     if (months < 6) {
       setIsSubmitting(false);
       return setError(`Not eligible yet. You have lived in Barangay 532 for ${months} month(s). You need 6 months.`);
@@ -782,7 +674,7 @@ export default function PublicForm({ onSecretary }) {
           </p>
           <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;">
             <div><strong>Address:</strong> ${houseNo} ${street}, Barangay 532, Sampaloc, Manila</div>
-            <div><strong>Residency Start Date:</strong> ${startToCheck}</div>
+            <div><strong>Residency Start Date:</strong> ${dateStarted}</div>
           </div>
           <p>
             <strong>Reminder:</strong> When you visit the Barangay Hall, staff will verify your residency and may ask for a <strong>relative, neighbor, or proof of address</strong> confirming that you actually reside at this exact location.
@@ -807,6 +699,8 @@ export default function PublicForm({ onSecretary }) {
       type: selectedType,
       docType: selectedType === "certificate" ? docType : "",
       purpose: selectedType === "certificate" ? `${appType} - ${purpose}` : purpose,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
       fullName,
       dob,
       age: age || 0,
@@ -843,11 +737,10 @@ export default function PublicForm({ onSecretary }) {
         return setError(data.message || "Server error: Failed to submit application.");
       }
 
-
-      setSubmitted(data); // `data.ref` now comes directly from the server!
+      setSubmitted(data);
       window.scrollTo({ top: 0, behavior: "smooth" });
 
-      if (onRefreshBackend) onRefreshBackend(); // Refreshes slotCounts immediately
+      if (onRefreshBackend) onRefreshBackend();
 
       toast.success("Application successfully submitted!");
 
@@ -984,7 +877,6 @@ export default function PublicForm({ onSecretary }) {
             You are currently using the Facebook Messenger browser, which <b>blocks file downloads</b>. You will not be able to save your Appointment Slip here.
           </p>
 
-
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 mb-6 text-left">
             <p className="text-sm font-bold text-slate-800 m-0 mb-2">How to fix this right now:</p>
             <ol className="text-sm text-slate-600 m-0 pl-5 space-y-2 font-medium">
@@ -1007,8 +899,6 @@ export default function PublicForm({ onSecretary }) {
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-5 flex flex-col md:flex-row items-center justify-between gap-4">
 
           <div className="flex flex-col md:flex-row items-center gap-4 lg:gap-6 w-full md:w-auto">
-
-
             <div className="flex flex-wrap justify-center items-center gap-2 shrink-0">
               <SealBadge src="/asensadong-532.png" alt="Asensadong 532" fallbackText="532" padding="p-0.5" />
               <SealBadge src="/brgy532-seal.png" alt="Barangay 532 Seal" fallbackText="BRGY 532" padding="p-0.2" />
@@ -1056,15 +946,11 @@ export default function PublicForm({ onSecretary }) {
             <p className="text-sm lg:text-base text-slate-600 mt-3 font-medium">
               Select a service below to begin your application.
             </p>
-
           </div>
 
           <div className="w-full lg:w-[420px] shrink-0">
             <TrackingBox selectedType={selectedType} />
-
-
           </div>
-
         </div>
 
         <div>
@@ -1090,7 +976,6 @@ export default function PublicForm({ onSecretary }) {
                     setFirstName("");
                     setMiddleName("");
                     setLastName("");
-                    setResidencyCheck(null);
                     setDob("");
                     setMobile("");
                     setHouseNo("");
@@ -1173,7 +1058,7 @@ export default function PublicForm({ onSecretary }) {
                   <label className={labelClass}>FIRST NAME *</label>
                   <input
                     value={firstName}
-                    onChange={(e) => handleFirstNameChange(e.target.value)}
+                    onChange={(e) => setFirstName(e.target.value)}
                     placeholder="Juan"
                     className={inputClass}
                   />
@@ -1191,20 +1076,20 @@ export default function PublicForm({ onSecretary }) {
                   <label className={labelClass}>LAST NAME *</label>
                   <input
                     value={lastName}
-                    onChange={(e) => handleLastNameChange(e.target.value)}
+                    onChange={(e) => setLastName(e.target.value)}
                     placeholder="Dela Cruz"
                     className={inputClass}
                   />
                 </div>
               </div>
 
-              {/* DOB + Age + Verify Button Row */}
+              {/* DOB + Age Row */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5 items-end">
-                <div className="lg:col-span-6">
+                <div className="lg:col-span-9">
                   <label className={labelClass}>DATE OF BIRTH (MM / DD / YYYY) *</label>
-                  <EasyDateSelect value={dob} onChange={handleDobChange} selectClass={inputClass} />
+                  <EasyDateSelect value={dob} onChange={setDob} selectClass={inputClass} />
                 </div>
-                <div className="lg:col-span-2">
+                <div className="lg:col-span-3">
                   <label className={labelClass}>AGE</label>
                   <input
                     value={age}
@@ -1213,41 +1098,10 @@ export default function PublicForm({ onSecretary }) {
                     className={`${inputClass} bg-slate-100 text-slate-700 font-bold text-center border-slate-200`}
                   />
                 </div>
-                <div className="lg:col-span-4">
-                  <button
-                    type="button"
-                    onClick={handleCheckResidency}
-                    disabled={isCheckingResidency || !firstName.trim() || !lastName.trim() || !dob}
-                    className={`w-full py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all border-0 ${isCheckingResidency || !firstName.trim() || !lastName.trim() || !dob
-                      ? "bg-slate-200 text-slate-400 cursor-not-allowed"
-                      : "bg-[#0B2C6B] hover:bg-blue-900 text-white shadow-sm cursor-pointer"
-                      }`}
-                  >
-                    {isCheckingResidency ? "Checking..." : "Verify Residency & Auto-Fill"}
-                  </button>
-                </div>
               </div>
 
-              {/* Residency Verification Status Banner */}
-              {residencyCheck && (
-                <div
-                  className={`px-4 py-3 rounded-xl text-xs mb-5 font-semibold border ${residencyCheck.status === "verified"
-                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                    : residencyCheck.status === "not_found"
-                      ? "bg-amber-50 border-amber-200 text-amber-900"
-                      : "bg-red-50 border-red-200 text-red-700"
-                    }`}
-                >
-                  {residencyCheck.status === "verified" && "✅ "}
-                  {residencyCheck.status === "not_found" && "ℹ️ "}
-                  {(residencyCheck.status === "under_six_months" || residencyCheck.status === "error") && "⚠️ "}
-                  {residencyCheck.message}
-                </div>
-              )}
-
-              {/* Your existing MOBILE NO. + DATE STARTED row stays right below here */}
+              {/* Mobile No. + Date Started Row */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
-              </div><div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
                 <div className="lg:col-span-5">
                   <label className={labelClass}>MOBILE NO. *</label>
                   <input
@@ -1429,26 +1283,26 @@ export default function PublicForm({ onSecretary }) {
               )}
 
               {/* RA 10173 DATA PRIVACY CONSENT */}
-<div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-300 space-y-2.5">
-  <label className="flex items-start gap-3 cursor-pointer select-none">
-    <input
-      type="checkbox"
-      checked={privacyAgreed}
-      onChange={(e) => setPrivacyAgreed(e.target.checked)}
-      required
-      className="mt-1 w-4 h-4 rounded border-slate-400 text-[#0B2C6B] focus:ring-[#0B2C6B] shrink-0 cursor-pointer"
-    />
-    <span className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
-      <strong className="text-[#0B2C6B] font-black">Data Privacy Notice (RA 10173):</strong>{" "}
-      I voluntarily consent to the collection, processing, and secure storage of my personal and
-      sensitive information (including date of birth, contact details, address, and academic or
-      medical records) by <strong>Barangay 532, Zone 53 – Sampaloc, Manila</strong> solely for
-      evaluating, processing, and releasing my requested certificate or assistance program. My
-      information will not be shared with unauthorized third parties and will be retained only in
-      accordance with official barangay record-keeping rules.
-    </span>
-  </label>
-</div>
+              <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-300 space-y-2.5 mb-6">
+                <label className="flex items-start gap-3 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={privacyAgreed}
+                    onChange={(e) => setPrivacyAgreed(e.target.checked)}
+                    required
+                    className="mt-1 w-4 h-4 rounded border-slate-400 text-[#0B2C6B] focus:ring-[#0B2C6B] shrink-0 cursor-pointer"
+                  />
+                  <span className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
+                    <strong className="text-[#0B2C6B] font-black">Data Privacy Notice (RA 10173):</strong>{" "}
+                    I voluntarily consent to the collection, processing, and secure storage of my personal and
+                    sensitive information (including date of birth, contact details, address, and academic or
+                    medical records) by <strong>Barangay 532, Zone 53 – Sampaloc, Manila</strong> solely for
+                    evaluating, processing, and releasing my requested certificate or assistance program. My
+                    information will not be shared with unauthorized third parties and will be retained only in
+                    accordance with official barangay record-keeping rules.
+                  </span>
+                </label>
+              </div>
 
               <button
                 type="submit"
