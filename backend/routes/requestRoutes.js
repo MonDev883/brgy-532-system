@@ -1,4 +1,5 @@
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
 const router = express.Router();
 const Application = require('../models/Application');
 const Setting = require('../models/Setting');
@@ -8,9 +9,268 @@ const { protect, authorizeRoles } = require('../middleware/authMiddleware');
 
 const TERMINAL_STATUSES = ['Released', 'Rejected', 'Claimed'];
 
+const escapeRegex = (str = '') => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// 1. RATE LIMITERS FOR PUBLIC ENDPOINTS
+const publicTrackLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 30,                  // max 30 tracking lookups per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many tracking attempts. Please try again in 15 minutes.' }
+});
+
+const publicSubmitLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10,                  // max 10 submissions per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many submissions from this device. Please try again later.' }
+});
+
+// 2. FIELD ALLOWLIST (Blocks attackers from injecting status: "Approved" or fake ref)
+const ALLOWED_PUBLIC_FIELDS = [
+  'type',
+  'docType',
+  'purpose',
+  'fullName',
+  'dob',
+  'age',
+  'mobile',
+  'address',
+  'dateStarted',
+  'schoolName',
+  'grade',
+  'schoolYear',
+  'hospital',
+  'diagnosis',
+  'note',
+  'chosenDate',
+  'chosenTime',
+  'requirements',
+  'requirementNotes'
+];
+
+const pickPublicRequestFields = (body = {}) => {
+  const clean = {};
+  for (const field of ALLOWED_PUBLIC_FIELDS) {
+    if (body[field] !== undefined) {
+      clean[field] = body[field];
+    }
+  }
+  return clean;
+};
+
+// 3. SERVER-SIDE REFERENCE NUMBER GENERATOR
+async function generateNextRef(type) {
+  const year = new Date().getFullYear();
+  const prefix =
+    type === 'certificate' ? 'BRGY532'
+      : type === 'educational' ? 'EDU532'
+        : type === 'medical' ? 'MED532'
+          : 'FIN532';
+
+  const pattern = `^${prefix}-${year}-`;
+
+  // Includes archived records so old reference numbers are never reused
+  const latest = await Application.findOne({ ref: { $regex: pattern } })
+    .sort({ ref: -1 })
+    .select('ref')
+    .lean();
+
+  let nextNum = 1;
+  if (latest?.ref) {
+    const lastPart = parseInt(latest.ref.split('-').pop(), 10);
+    if (!Number.isNaN(lastPart)) nextNum = lastPart + 1;
+  }
+
+  return `${prefix}-${year}-${String(nextNum).padStart(4, '0')}`;
+}
+
+// =========================================================================
+// PUBLIC ROUTE A: GET /api/requests/slot-counts
+// Returns ONLY numbers — zero resident data exposed
+// =========================================================================
+router.get('/slot-counts', async (req, res) => {
+  try {
+    const types = ['educational', 'medical', 'financial'];
+
+    const grouped = await Application.aggregate([
+      {
+        $match: {
+          type: { $in: types },
+          isArchived: { $ne: true },
+          status: { $ne: 'Rejected' }
+        }
+      },
+      { $group: { _id: '$type', count: { $sum: 1 } } }
+    ]);
+
+    const counts = { educational: 0, medical: 0, financial: 0 };
+    for (const row of grouped) {
+      counts[row._id] = row.count;
+    }
+
+    return res.json(counts);
+  } catch (err) {
+    console.error('GET /api/requests/slot-counts error:', err);
+    return res.status(500).json({ message: 'Failed to load slot counts.' });
+  }
+});
+
+// =========================================================================
+// PUBLIC ROUTE B: GET /api/requests/track/:ref
+// Rate-limited, returns ONLY status & schedule (ZERO PII)
+// =========================================================================
+router.get('/track/:ref', publicTrackLimiter, async (req, res) => {
+  try {
+    const rawRef = (req.params.ref || '').trim().toUpperCase();
+    if (!rawRef) {
+      return res.status(400).json({ message: 'Reference number is required.' });
+    }
+
+    const record = await Application.findOne({
+      ref: rawRef,
+      isArchived: { $ne: true }
+    })
+      .select('ref type docType status chosenDate chosenTime remarks createdAt')
+      .lean();
+
+    if (!record) {
+      return res.status(404).json({ message: 'No application found with that reference number.' });
+    }
+
+    return res.json(record);
+  } catch (err) {
+    console.error('GET /api/requests/track/:ref error:', err);
+    return res.status(500).json({ message: 'Failed to look up reference number.' });
+  }
+});
+
+// =========================================================================
+// PUBLIC ROUTE C: POST /api/requests
+// Validates required fields & slots, blocks duplicates, generates ref & forces status: "Pending"
+// =========================================================================
+router.post('/', publicSubmitLimiter, async (req, res) => {
+  try {
+    const cleanData = pickPublicRequestFields(req.body);
+    const validTypes = ['certificate', 'educational', 'medical', 'financial'];
+
+    if (!validTypes.includes(cleanData.type)) {
+      return res.status(400).json({ message: 'Invalid application type.' });
+    }
+
+    if (req.body.privacyConsent !== true) {
+      return res.status(400).json({
+        message: 'You must agree to the Data Privacy Notice (RA 10173) before submitting.',
+      });
+    }
+
+    if (
+      !cleanData.fullName?.trim() ||
+      !cleanData.dob ||
+      !cleanData.mobile ||
+      !cleanData.address ||
+      !cleanData.dateStarted ||
+      !cleanData.chosenDate ||
+      !cleanData.chosenTime
+    ) {
+      return res.status(400).json({ message: 'Missing required application fields.' });
+    }
+
+    // 1. Server-side duplicate check
+    const existingActive = await Application.findOne({
+      fullName: { $regex: `^${escapeRegex(cleanData.fullName.trim())}$`, $options: 'i' },
+      type: cleanData.type,
+      isArchived: { $ne: true },
+      status: { $in: ['Pending', 'Approved', 'Ready for Pickup'] }
+    }).select('_id');
+
+    if (existingActive) {
+      return res.status(409).json({
+        message: `You already have an active ${cleanData.type === 'certificate' ? 'Certificate request' : `${cleanData.type} Assistance application`
+          }. Please wait for it to be processed or claimed before submitting another one.`
+      });
+    }
+
+    // 2. Server-side slot limit check (for assistance types)
+    if (cleanData.type !== 'certificate') {
+      const settingDoc = await Setting.findOne({ key: cleanData.type }).lean();
+      if (settingDoc && typeof settingDoc.totalSlots === 'number') {
+        const taken = await Application.countDocuments({
+          type: cleanData.type,
+          isArchived: { $ne: true },
+          status: { $ne: 'Rejected' }
+        });
+
+        if (taken >= settingDoc.totalSlots) {
+          return res.status(409).json({
+            code: 'NO_SLOTS',
+            message: 'Sorry, all slots for this assistance are already filled.'
+          });
+        }
+      }
+    }
+
+    // 3. Create with server-generated ref (retries up to 3x if two users submit simultaneously)
+    let saved = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const ref = await generateNextRef(cleanData.type);
+        saved = await Application.create({
+          ...cleanData,
+          ref,
+          status: 'Pending', 
+          isArchived: false,
+          privacyConsent: true,
+          privacyConsentAt: new Date(),
+        });
+        break;
+      } catch (createErr) {
+        if (createErr.code === 11000 && attempt < 2) continue;
+        throw createErr;
+      }
+    }
+
+    return res.status(201).json(saved);
+  } catch (err) {
+    if (err.name === 'ValidationError') {
+      return res.status(400).json({ message: 'Invalid application data.', details: err.message });
+    }
+    console.error('POST /api/requests error:', err);
+    return res.status(500).json({ message: 'Server error: Failed to submit application.' });
+  }
+});
+
+// =========================================================================
+// PUBLIC ROUTE D: GET /api/requests/settings
+// PublicForm needs this to render available days, slots, and requirements
+// =========================================================================
+router.get('/settings', async (req, res) => {
+  try {
+    const docs = await Setting.find();
+    const map = {};
+    for (const d of docs) {
+      map[d.key] = {
+        totalSlots: d.totalSlots,
+        scheduleDays: d.scheduleDays,
+        timeSlots: d.timeSlots,
+        requirements: d.requirements,
+      };
+    }
+    res.json(map);
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to load settings', error: err.message });
+  }
+});
+
+// =========================================================================
+// PROTECTED OFFICIAL ROUTES BELOW
+// =========================================================================
+
 // GET /api/requests
 // PROTECTED: Only logged-in officials can view the master list of applications
-router.get('/', async (req, res) => {
+router.get('/', protect, authorizeRoles('Secretary', 'Captain', 'Staff'), async (req, res) => {
   try {
     const filter = { isArchived: { $ne: true } };
     if (req.query.type) filter.type = req.query.type;
@@ -34,37 +294,30 @@ router.get('/archives', protect, authorizeRoles('Secretary', 'Captain', 'Staff')
   }
 });
 
-// POST /api/requests
-// PUBLIC: Residents must be able to submit forms from the frontend without a token
-router.post('/', async (req, res) => {
+// PUT /api/requests/settings/:key
+// PROTECTED: Only the Secretary (and Captain) can modify the system settings
+router.put('/settings/:key', protect, authorizeRoles('Secretary', 'Captain'), async (req, res) => {
   try {
-    const data = req.body;
-
-    if (!data.ref || !data.type || !data.fullName || !data.dob || !data.mobile || !data.address || !data.dateStarted || !data.chosenDate || !data.chosenTime) {
-      return res.status(400).json({ message: 'Missing required application fields.' });
+    const { key } = req.params;
+    if (!['educational', 'financial', 'medical'].includes(key)) {
+      return res.status(400).json({ message: 'Invalid assistance key.' });
     }
 
-    if (data.type !== 'certificate') {
-      const setting = await Setting.findOne({ key: data.type });
-      if (setting && typeof setting.totalSlots === 'number') {
-        const takenCount = await Application.countDocuments({ type: data.type });
-        if (takenCount >= setting.totalSlots) {
-          return res.status(409).json({ message: 'No slots remaining for this assistance type.' });
-        }
-      }
-    }
+    const updated = await Setting.findOneAndUpdate(
+      { key },
+      {
+        key,
+        totalSlots: Number(req.body.totalSlots) || 0,
+        scheduleDays: Array.isArray(req.body.scheduleDays) ? req.body.scheduleDays : [],
+        timeSlots: Array.isArray(req.body.timeSlots) ? req.body.timeSlots : [],
+        requirements: Array.isArray(req.body.requirements) ? req.body.requirements : [],
+      },
+      { new: true, upsert: true }
+    );
 
-    const created = await Application.create({
-      ...data,
-      status: 'Pending',
-    });
-
-    res.status(201).json(created);
+    res.json(updated);
   } catch (err) {
-    if (err.code === 11000) {
-      return res.status(409).json({ message: 'Duplicate reference number.' });
-    }
-    res.status(400).json({ message: 'Failed to submit application', error: err.message });
+    res.status(400).json({ message: 'Failed to save settings', error: err.message });
   }
 });
 
@@ -75,7 +328,7 @@ router.patch('/:ref/status', protect, authorizeRoles('Secretary', 'Captain', 'St
     const { status: nextStatus, remarks } = req.body;
     const appDoc = await Application.findOne({ ref: req.params.ref });
 
-    if (!appDoc) {  
+    if (!appDoc) {
       return res.status(404).json({ message: 'Application not found.' });
     }
 
@@ -124,59 +377,12 @@ router.patch('/:ref/status', protect, authorizeRoles('Secretary', 'Captain', 'St
   }
 });
 
-// GET /api/requests/settings
-// PUBLIC: The PublicForm needs this to render available days, slots, and requirements
-router.get('/settings', async (req, res) => {
-  try {
-    const docs = await Setting.find();
-    const map = {};
-    for (const d of docs) {
-      map[d.key] = {
-        totalSlots: d.totalSlots,
-        scheduleDays: d.scheduleDays,
-        timeSlots: d.timeSlots,
-        requirements: d.requirements,
-      };
-    }
-    res.json(map);
-  } catch (err) {
-    res.status(500).json({ message: 'Failed to load settings', error: err.message });
-  }
-});
-
-// PUT /api/requests/settings/:key
-// PROTECTED: Only the Secretary (and Captain) can modify the system settings
-router.put('/settings/:key', protect, authorizeRoles('Secretary', 'Captain'), async (req, res) => {
-  try {
-    const { key } = req.params;
-    if (!['educational', 'financial', 'medical'].includes(key)) {
-      return res.status(400).json({ message: 'Invalid assistance key.' });
-    }
-
-    const updated = await Setting.findOneAndUpdate(
-      { key },
-      {
-        key,
-        totalSlots: Number(req.body.totalSlots) || 0,
-        scheduleDays: Array.isArray(req.body.scheduleDays) ? req.body.scheduleDays : [],
-        timeSlots: Array.isArray(req.body.timeSlots) ? req.body.timeSlots : [],
-        requirements: Array.isArray(req.body.requirements) ? req.body.requirements : [],
-      },
-      { new: true, upsert: true }
-    );
-
-    res.json(updated);
-  } catch (err) {
-    res.status(400).json({ message: 'Failed to save settings', error: err.message });
-  }
-});
-
 // PATCH /api/requests/:id/archive
 router.patch('/:id/archive', protect, authorizeRoles('Secretary', 'Captain', 'Staff'), async (req, res) => {
   try {
-    const record = await Application.findById(req.params.id); 
+    const record = await Application.findById(req.params.id);
     if (!record) return res.status(404).json({ message: 'Record not found.' });
-    
+
     record.isArchived = true;
     await record.save();
     res.json({ message: 'Record archived', record });
@@ -189,10 +395,10 @@ router.patch('/:id/archive', protect, authorizeRoles('Secretary', 'Captain', 'St
 // PROTECTED: Restore an archived application/certificate
 router.patch('/:id/unarchive', protect, authorizeRoles('Secretary', 'Captain', 'Staff'), async (req, res) => {
   try {
-    const record = await Application.findById(req.params.id); 
+    const record = await Application.findById(req.params.id);
     if (!record) return res.status(404).json({ message: 'Record not found.' });
-    
-    record.isArchived = false; // Changes it back to false
+
+    record.isArchived = false;
     await record.save();
     res.json({ message: 'Record restored', record });
   } catch (err) {

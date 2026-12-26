@@ -78,7 +78,8 @@ export default function SecretaryPanel({ onLogout }) {
     applications,
     setApplications,
     API_URL: apiUrl,
-    fetchBackendData: onRefreshedBackend
+    fetchBackendData: onRefreshedBackend,
+    token,
   } = useBarangay();
 
   const [newReq, setNewReq] = useState({ educational: "", medical: "", financial: "" })
@@ -113,7 +114,7 @@ export default function SecretaryPanel({ onLogout }) {
   const [activeTab, setActiveTab] = useState("educational")
   const [savedScroll, setSavedScroll] = useState(0);
   const [openDropdownKey, setOpenDropdownKey] = useState(null);
-  const [newRole, setNewRole] = useState("General Staff");
+  const [newRole, setNewRole] = useState("Staff");
   const userRole = localStorage.getItem("brgy532_role") || "Staff";
   const [staffUsers, setStaffUsers] = useState([]);
   const [newUsername, setNewUsername] = useState("");
@@ -127,6 +128,12 @@ export default function SecretaryPanel({ onLogout }) {
   const [showArchives, setShowArchives] = useState(false); // Used to toggle the Archives UI
   const [archiveBlotterSearch, setArchiveBlotterSearch] = useState("");
   const [archiveReqSearch, setArchiveReqSearch] = useState("");
+
+  useEffect(() => {
+    if (!token && onLogout) {
+      onLogout();
+    }
+  }, [token, onLogout]);
 
   useEffect(() => {
     if (viewCert || viewBlotter) {
@@ -183,7 +190,7 @@ export default function SecretaryPanel({ onLogout }) {
         setUserMsg("✅ Account created successfully!");
         setNewUsername("");
         setNewPassword("");
-        setNewRole("General Staff");
+        setNewRole("Staff");
 
         const refreshRes = await fetch(`${apiUrl}/auth/users`, {
           headers: { "Authorization": `Bearer ${token}` } // ADDED: Security token
@@ -503,7 +510,7 @@ export default function SecretaryPanel({ onLogout }) {
       return;
     }
     try {
-      const token = localStorage.getItem("token");
+      const token = localStorage.getItem("brgy532_token");
       const res = await fetch(`${apiUrl}/blotters/${target.caseNo}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
@@ -931,7 +938,7 @@ export default function SecretaryPanel({ onLogout }) {
                 {orderedKeys.map((key) => {
                   if (key !== activeTab) return null
                   const s = settings[key]
-                  const taken = applications.filter((a) => a.type === key).length
+                  const taken = applications.filter((a) => a.type === key && a.status !== "Rejected").length
                   const remaining = Math.max(0, s.totalSlots - taken)
                   const pct = s.totalSlots > 0 ? Math.min(100, Math.round((taken / s.totalSlots) * 100)) : 0
                   const currentTimes = getTimeSlots(key)
@@ -974,6 +981,7 @@ export default function SecretaryPanel({ onLogout }) {
                         </div>
                         <div>
                           <span className={labelClass}>SCHEDULE DAYS</span>
+
                           <div className="flex flex-wrap gap-2 mt-3">
                             {DAYS.map((d) => {
                               const active = (s.scheduleDays || []).includes(d)
@@ -1086,8 +1094,7 @@ export default function SecretaryPanel({ onLogout }) {
 
               <div className="rounded-2xl border border-slate-300 bg-white overflow-hidden shadow-sm" style={{ overflowAnchor: "none" }}>
                 <div className="h-[700px] overflow-auto">
-                  <table className="w-full min-w-[1000px] border-collapse text-sm text-left"></table>
-                  <table className="w-full border-collapse text-sm text-left">
+                  <table className="w-full min-w-[1000px] border-collapse text-sm text-left">
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-300 text-[11px] font-black uppercase tracking-wider text-slate-500">
                         <th className="py-4 px-5">STUDENT / APPLICANT</th>
@@ -1208,6 +1215,11 @@ export default function SecretaryPanel({ onLogout }) {
                             <td className="py-4 px-5">
                               <div className="font-bold text-slate-900">{a.chosenDate}</div>
                               <div className="text-[11px] font-bold text-slate-500 mt-1">⏰ {a.chosenTime || "Morning Batch"}</div>
+                            </td>
+                            <td className="py-4 px-5">
+                              <span className={`inline-block px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wider ${a.status === "Ready for Pickup" || a.status === "Claimed" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                                {a.status}
+                              </span>
                             </td>
                             <td className="py-4 px-5">
                               <div className="flex flex-wrap items-center gap-2">
@@ -1448,40 +1460,33 @@ export default function SecretaryPanel({ onLogout }) {
                         <div className="relative">
                           <button
                             type="button"
-                            onClick={() => setOpenDropdownKey(openDropdownKey === 'systemRole' ? null : 'systemRole')}
+                            onClick={() => setOpenDropdownKey(openDropdownKey === "systemRole" ? null : "systemRole")}
                             className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-bold text-[#0B2C6B] bg-slate-50 hover:bg-slate-100 flex justify-between items-center transition-all cursor-pointer shadow-sm"
                           >
-                            <span>{newRole || "General Staff"}</span>
-                            <svg className={`w-4 h-4 text-slate-500 transition-transform ${openDropdownKey === 'systemRole' ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <span>{STAFF_ROLES.find((r) => r.value === newRole)?.label || "General Staff"}</span>
+                            <svg className={`w-4 h-4 text-slate-500 transition-transform ${openDropdownKey === "systemRole" ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path>
                             </svg>
                           </button>
 
-                          {openDropdownKey === 'systemRole' && (
+                          {openDropdownKey === "systemRole" && (
                             <div className="absolute top-full left-0 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg z-50 overflow-hidden py-1">
-                              {[
-                                "General Staff",
-                                "Lupon (Blotter Access)",
-                                "Treasurer",
-                                "Barangay Captain",
-                                "Secretary (Full Admin)"
-                              ].map((roleOption) => (
+                              {STAFF_ROLES.map((roleOption) => (
                                 <div
-                                  key={roleOption}
+                                  key={roleOption.value}
                                   onClick={() => {
-                                    setNewRole(roleOption);
+                                    setNewRole(roleOption.value);
                                     setOpenDropdownKey(null);
                                   }}
                                   className="px-4 py-3 text-sm font-bold text-[#0B2C6B] hover:bg-[#0B2C6B] hover:text-white cursor-pointer transition-colors"
                                 >
-                                  {roleOption}
+                                  {roleOption.label}
                                 </div>
                               ))}
                             </div>
                           )}
                         </div>
                       </div>
-
                       {userMsg && <div className={`p-3 rounded-xl text-xs font-bold text-center ${userMsg.includes('✅') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>{userMsg}</div>}
                       <button type="submit" className="w-full py-3.5 bg-[#0B2C6B] hover:bg-blue-900 text-white rounded-xl text-sm font-black tracking-wide cursor-pointer transition-all shadow-md border-0">+ Create Account</button>
                     </form>

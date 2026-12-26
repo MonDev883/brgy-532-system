@@ -340,9 +340,8 @@ function CustomDropdown({ value, onChange, options }) {
 export default function PublicForm({ onSecretary }) {
   const {
     settings,
-    applications,
+    slotCounts,
     setApplications,
-    residentsList: residents,
     API_URL: apiUrl,
     fetchBackendData: onRefreshBackend
   } = useBarangay();
@@ -350,7 +349,16 @@ export default function PublicForm({ onSecretary }) {
   const [selectedType, setSelectedType] = useState(null)
   const [docType, setDocType] = useState(certificateTypes[0])
   const [purpose, setPurpose] = useState("")
-  const [fullName, setFullName] = useState("")
+
+  const [firstName, setFirstName] = useState("")
+  const [middleName, setMiddleName] = useState("")
+  const [lastName, setLastName] = useState("")
+
+  const fullName = useMemo(
+    () => [firstName, middleName, lastName].map((s) => s.trim()).filter(Boolean).join(" "),
+    [firstName, middleName, lastName]
+  );
+
   const [dob, setDob] = useState("")
   const [mobile, setMobile] = useState("")
   const [houseNo, setHouseNo] = useState("")
@@ -371,10 +379,13 @@ export default function PublicForm({ onSecretary }) {
   const [showZeroSlots, setShowZeroSlots] = useState(false)
   const [submitted, setSubmitted] = useState(null)
   const [logoClicks, setLogoClicks] = useState(0)
-  const [existingResidentNotice, setExistingResidentNotice] = useState(null)
+  const [isCheckingResidency, setIsCheckingResidency] = useState(false);
+  const [residencyCheck, setResidencyCheck] = useState(null);
   const [appType, setAppType] = useState("New Application");
   const [slipImageUrl, setSlipImageUrl] = useState(null);
   const [isMessenger, setIsMessenger] = useState(false);
+  const [currentTime, setCurrentTime] = useState(new Date());
+  const [privacyAgreed, setPrivacyAgreed] = useState(false);
 
   useEffect(() => {
     const ua = navigator.userAgent || navigator.vendor || window.opera;
@@ -387,6 +398,11 @@ export default function PublicForm({ onSecretary }) {
     if (isFbBrowser) {
       setIsMessenger(true);
     }
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
   }, []);
 
   const formRef = useRef(null);
@@ -429,9 +445,9 @@ export default function PublicForm({ onSecretary }) {
   const remaining = useMemo(() => {
     if (!selectedType || selectedType === "certificate") return null
     const total = settings[selectedType]?.totalSlots || 0
-    const taken = applications.filter((a) => a.type === selectedType).length
+    const taken = slotCounts?.[selectedType] || 0
     return Math.max(0, total - taken)
-  }, [selectedType, settings, applications])
+  }, [selectedType, settings, slotCounts])
 
   const nextDates = useMemo(() => {
     const out = []
@@ -466,27 +482,99 @@ export default function PublicForm({ onSecretary }) {
     }
   }
 
-  function handleNameChange(val) {
-    setFullName(val)
-    const match = residents.find(
-      (r) => r.fullName?.toLowerCase().trim() === val.toLowerCase().trim()
-    )
-    if (match) {
-      if (match.dob) setDob(match.dob)
-      if (match.mobile || match.contactNo) {
-        setMobile(String(match.mobile || match.contactNo).replace(/\D/g, "").slice(0, 11))
-      }
-      if (match.houseNo) setHouseNo(match.houseNo)
-      if (match.street || match.streetName) setStreet(match.street || match.streetName)
-      if (match.dateStarted || match.dateStartedResidency) {
-        setDateStarted((match.dateStarted || match.dateStartedResidency).slice(0, 10))
-      }
-      setExistingResidentNotice(match)
-    } else {
-      setExistingResidentNotice(null)
-    }
+  function handleFirstNameChange(val) {
+    setFirstName(val);
+    setResidencyCheck(null);
   }
 
+  function handleLastNameChange(val) {
+    setLastName(val);
+    setResidencyCheck(null);
+  }
+
+  function handleDobChange(val) {
+    setDob(val);
+    setResidencyCheck(null);
+  }
+
+  async function handleCheckResidency() {
+    if (!firstName.trim() || !lastName.trim() || !dob) {
+      setResidencyCheck({
+        status: "error",
+        message: "Please enter your First Name, Last Name, and Date of Birth first."
+      });
+      return;
+    }
+
+    setIsCheckingResidency(true);
+    setResidencyCheck(null);
+
+    try {
+      const res = await fetch(`${apiUrl}/residents/check-residency`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          dob
+        })
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setResidencyCheck({
+          status: "error",
+          message: data.message || "Could not verify residency right now."
+        });
+        return;
+      }
+
+      if (!data.found) {
+        setResidencyCheck({
+          status: "not_found",
+          message:
+            "No matching Barangay 532 masterlist record found yet. You may still complete the form below for in-person verification at the Barangay Hall."
+        });
+        return;
+      }
+
+      if (!data.meetsSixMonthResidency) {
+        setResidencyCheck({
+          status: "under_six_months",
+          message:
+            "Not eligible yet. Your official Barangay 532 record shows less than 6 months of residency."
+        });
+        return;
+      }
+
+      if (data.autofill?.middleName) setMiddleName(data.autofill.middleName);
+      if (data.autofill?.houseNo) setHouseNo(data.autofill.houseNo);
+      if (data.autofill?.streetName) {
+        const matchedStreet = BRGY_STREETS.find(
+          (st) => st.toLowerCase() === data.autofill.streetName.trim().toLowerCase()
+        );
+        setStreet(matchedStreet || "Other");
+      }
+      if (data.autofill?.dateStarted) {
+        setDateStarted(data.autofill.dateStarted.slice(0, 10));
+      }
+
+      setResidencyCheck({
+        status: "verified",
+        message:
+          "Verified Barangay 532 Resident Found! Your eligible details have been auto-filled.",
+        dateStarted: data.autofill?.dateStarted || ""
+      });
+    } catch (err) {
+      setResidencyCheck({
+        status: "error",
+        message: "Cannot reach the server to verify residency. Please try again."
+      });
+    } finally {
+      setIsCheckingResidency(false);
+    }
+  }
   useEffect(() => {
     if (!submitted) return;
 
@@ -606,7 +694,10 @@ export default function PublicForm({ onSecretary }) {
     setSubmitted(null);
     setSlipImageUrl(null);
     setError("");
-    setFullName("");
+    setFirstName("");
+    setMiddleName("");
+    setLastName("");
+    setResidencyCheck(null);
     setDob("");
     setMobile("");
     setHouseNo("");
@@ -625,31 +716,22 @@ export default function PublicForm({ onSecretary }) {
     setChosenDate("");
     setChosenTime("");
     setSelectedType(null);
+    setPrivacyAgreed(false);
   };
 
   async function handleSubmit(e) {
     e.preventDefault();
+
+    if (!privacyAgreed) {
+    toast.error("Please read and agree to the Data Privacy Notice (RA 10173) before submitting.");
+    return;
+  }
     setError("");
 
     setIsSubmitting(true);
 
-    const isDuplicate = applications.some(
-      (app) =>
-        app.fullName?.toLowerCase().trim() === fullName.toLowerCase().trim() &&
-        app.type === selectedType &&
-        ["Pending", "Approved", "Ready for Pickup"].includes(app.status || "Pending")
-    );
-
-    if (isDuplicate) {
-      setIsSubmitting(false);
-      return setError(
-        `You already have an active ${selectedType === "certificate" ? "Certificate request" : selectedType + " Assistance application"
-        }. Please wait for it to be processed or claimed before submitting another one.`
-      );
-    }
-
     const validationError =
-      !fullName || !dob || !mobile || !houseNo || !street || !dateStarted || !chosenDate || !chosenTime
+      !firstName.trim() || !lastName.trim() || !dob || !mobile || !houseNo || !street || !dateStarted || !chosenDate || !chosenTime
         ? "Please complete all required fields (including Schedule Date & Time)."
         : !isValidPHMobile(mobile)
           ? "Please enter a valid 11-digit Philippine mobile number starting with 09 (e.g., 09171234567)."
@@ -675,13 +757,15 @@ export default function PublicForm({ onSecretary }) {
       return setShowZeroSlots(true);
     }
 
-    const foundResident = residents.find(
-      (r) => r.fullName?.toLowerCase().trim() === fullName.toLowerCase().trim()
-    );
+    if (residencyCheck?.status === "under_six_months") {
+      setIsSubmitting(false);
+      return setError(
+        "Not eligible yet. Your official Barangay 532 record shows less than 6 months of residency."
+      );
+    }
 
-    const startToCheck = foundResident
-      ? foundResident.dateStarted || foundResident.dateStartedResidency || dateStarted
-      : dateStarted;
+
+    const startToCheck = residencyCheck?.dateStarted || dateStarted;
 
     const months = getMonthsBetween(startToCheck, new Date().toISOString().slice(0, 10));
     if (months < 6) {
@@ -719,16 +803,7 @@ export default function PublicForm({ onSecretary }) {
       return;
     }
 
-    const prefix =
-      selectedType === "certificate" ? "BRGY532"
-        : selectedType === "educational" ? "EDU532"
-          : selectedType === "medical" ? "MED532"
-            : "FIN532";
-
-    const ref = `${prefix}-2026-${String(applications.length + 1).padStart(4, "0")}`;
-
     const newApp = {
-      ref,
       type: selectedType,
       docType: selectedType === "certificate" ? docType : "",
       purpose: selectedType === "certificate" ? `${appType} - ${purpose}` : purpose,
@@ -748,6 +823,7 @@ export default function PublicForm({ onSecretary }) {
       chosenTime,
       requirements: checkedReq,
       requirementNotes: reqNotes,
+      privacyConsent: privacyAgreed,
     };
 
     try {
@@ -761,14 +837,17 @@ export default function PublicForm({ onSecretary }) {
 
       if (!res.ok) {
         setIsSubmitting(false);
+        if (data.code === "NO_SLOTS") {
+          return setShowZeroSlots(true);
+        }
         return setError(data.message || "Server error: Failed to submit application.");
       }
 
-      setApplications([...applications, data]);
-      setSubmitted(data);
+
+      setSubmitted(data); // `data.ref` now comes directly from the server!
       window.scrollTo({ top: 0, behavior: "smooth" });
 
-      if (onRefreshBackend) onRefreshBackend();
+      if (onRefreshBackend) onRefreshBackend(); // Refreshes slotCounts immediately
 
       toast.success("Application successfully submitted!");
 
@@ -905,6 +984,7 @@ export default function PublicForm({ onSecretary }) {
             You are currently using the Facebook Messenger browser, which <b>blocks file downloads</b>. You will not be able to save your Appointment Slip here.
           </p>
 
+
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 mb-6 text-left">
             <p className="text-sm font-bold text-slate-800 m-0 mb-2">How to fix this right now:</p>
             <ol className="text-sm text-slate-600 m-0 pl-5 space-y-2 font-medium">
@@ -926,7 +1006,8 @@ export default function PublicForm({ onSecretary }) {
       <div onClick={handleLogoClick} className="sticky top-0 z-50 bg-[#0B2C6B] text-white border-b-4 border-amber-400 shadow-md cursor-pointer select-none">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-5 flex flex-col md:flex-row items-center justify-between gap-4">
 
-          <div className="flex flex-col md:flex-row items-center gap-4 lg:gap-6 w-full">
+          <div className="flex flex-col md:flex-row items-center gap-4 lg:gap-6 w-full md:w-auto">
+
 
             <div className="flex flex-wrap justify-center items-center gap-2 shrink-0">
               <SealBadge src="/asensadong-532.png" alt="Asensadong 532" fallbackText="532" padding="p-0.5" />
@@ -941,7 +1022,23 @@ export default function PublicForm({ onSecretary }) {
               <p className="text-xs lg:text-sm text-slate-300 m-0 sm:block">Official Assistance Portal</p>
             </div>
           </div>
-
+          <div className="flex flex-col items-center md:items-end shrink-0">
+            <span className="text-[10px] font-black text-blue-300 uppercase tracking-widest mb-0.5">
+              Philippine Time
+            </span>
+            <span className="text-sm font-bold text-white tracking-wide">
+              {currentTime.toLocaleString("en-PH", {
+                timeZone: "Asia/Manila",
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                hour12: true,
+              })}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -955,14 +1052,19 @@ export default function PublicForm({ onSecretary }) {
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#0B2C6B] tracking-tight m-0">
               Assistance Application
             </h2>
+
             <p className="text-sm lg:text-base text-slate-600 mt-3 font-medium">
               Select a service below to begin your application.
             </p>
+
           </div>
 
           <div className="w-full lg:w-[420px] shrink-0">
-            <TrackingBox applications={applications} selectedType={selectedType} />
+            <TrackingBox selectedType={selectedType} />
+
+
           </div>
+
         </div>
 
         <div>
@@ -973,7 +1075,7 @@ export default function PublicForm({ onSecretary }) {
             {TYPES.map((t) => {
               const isSelected = selectedType === t.id
               const slotsLeft = t.id !== "certificate"
-                ? Math.max(0, (settings[t.id]?.totalSlots || 0) - applications.filter((a) => a.type === t.id).length)
+                ? Math.max(0, (settings[t.id]?.totalSlots || 0) - (slotCounts?.[t.id] || 0))
                 : null
               const cardDays = t.id === "certificate"
                 ? ["Mon", "Wed", "Fri"]
@@ -985,7 +1087,10 @@ export default function PublicForm({ onSecretary }) {
                   type="button"
                   onClick={() => {
                     setSelectedType(t.id);
-                    setFullName("");
+                    setFirstName("");
+                    setMiddleName("");
+                    setLastName("");
+                    setResidencyCheck(null);
                     setDob("");
                     setMobile("");
                     setHouseNo("");
@@ -1062,25 +1167,86 @@ export default function PublicForm({ onSecretary }) {
                 <p className="text-xs text-slate-500 m-0 mt-1 font-medium">Please ensure all details match your valid ID.</p>
               </div>
 
-              {existingResidentNotice && (
-                <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-3 rounded-xl text-xs mb-5 font-semibold">
-                  ✅ <b>Verified Barangay 532 Resident Found!</b> Your personal details have been auto-filled.
+              {/* Name Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-5">
+                <div>
+                  <label className={labelClass}>FIRST NAME *</label>
+                  <input
+                    value={firstName}
+                    onChange={(e) => handleFirstNameChange(e.target.value)}
+                    placeholder="Juan"
+                    className={inputClass}
+                  />
                 </div>
-              )}
+                <div>
+                  <label className={labelClass}>MIDDLE NAME</label>
+                  <input
+                    value={middleName}
+                    onChange={(e) => setMiddleName(e.target.value)}
+                    placeholder="Santos (Optional)"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>LAST NAME *</label>
+                  <input
+                    value={lastName}
+                    onChange={(e) => handleLastNameChange(e.target.value)}
+                    placeholder="Dela Cruz"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
-                <div className="lg:col-span-5">
-                  <label className={labelClass}>FULL NAME *</label>
-                  <input value={fullName} onChange={(e) => handleNameChange(e.target.value)} placeholder="Juan Dela Cruz" className={inputClass} />
-                </div>
-                <div className="lg:col-span-5">
+              {/* DOB + Age + Verify Button Row */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5 items-end">
+                <div className="lg:col-span-6">
                   <label className={labelClass}>DATE OF BIRTH (MM / DD / YYYY) *</label>
-                  <EasyDateSelect value={dob} onChange={setDob} selectClass={inputClass} />
+                  <EasyDateSelect value={dob} onChange={handleDobChange} selectClass={inputClass} />
                 </div>
                 <div className="lg:col-span-2">
                   <label className={labelClass}>AGE</label>
-                  <input value={age} readOnly placeholder="Auto" className={`${inputClass} bg-slate-100 text-slate-700 font-bold text-center border-slate-200`} />
+                  <input
+                    value={age}
+                    readOnly
+                    placeholder="Auto"
+                    className={`${inputClass} bg-slate-100 text-slate-700 font-bold text-center border-slate-200`}
+                  />
                 </div>
+                <div className="lg:col-span-4">
+                  <button
+                    type="button"
+                    onClick={handleCheckResidency}
+                    disabled={isCheckingResidency || !firstName.trim() || !lastName.trim() || !dob}
+                    className={`w-full py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all border-0 ${isCheckingResidency || !firstName.trim() || !lastName.trim() || !dob
+                      ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                      : "bg-[#0B2C6B] hover:bg-blue-900 text-white shadow-sm cursor-pointer"
+                      }`}
+                  >
+                    {isCheckingResidency ? "Checking..." : "Verify Residency & Auto-Fill"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Residency Verification Status Banner */}
+              {residencyCheck && (
+                <div
+                  className={`px-4 py-3 rounded-xl text-xs mb-5 font-semibold border ${residencyCheck.status === "verified"
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                    : residencyCheck.status === "not_found"
+                      ? "bg-amber-50 border-amber-200 text-amber-900"
+                      : "bg-red-50 border-red-200 text-red-700"
+                    }`}
+                >
+                  {residencyCheck.status === "verified" && "✅ "}
+                  {residencyCheck.status === "not_found" && "ℹ️ "}
+                  {(residencyCheck.status === "under_six_months" || residencyCheck.status === "error") && "⚠️ "}
+                  {residencyCheck.message}
+                </div>
+              )}
+
+              {/* Your existing MOBILE NO. + DATE STARTED row stays right below here */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
               </div><div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
                 <div className="lg:col-span-5">
                   <label className={labelClass}>MOBILE NO. *</label>
@@ -1262,10 +1428,32 @@ export default function PublicForm({ onSecretary }) {
                 </div>
               )}
 
+              {/* RA 10173 DATA PRIVACY CONSENT */}
+<div className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-300 space-y-2.5">
+  <label className="flex items-start gap-3 cursor-pointer select-none">
+    <input
+      type="checkbox"
+      checked={privacyAgreed}
+      onChange={(e) => setPrivacyAgreed(e.target.checked)}
+      required
+      className="mt-1 w-4 h-4 rounded border-slate-400 text-[#0B2C6B] focus:ring-[#0B2C6B] shrink-0 cursor-pointer"
+    />
+    <span className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
+      <strong className="text-[#0B2C6B] font-black">Data Privacy Notice (RA 10173):</strong>{" "}
+      I voluntarily consent to the collection, processing, and secure storage of my personal and
+      sensitive information (including date of birth, contact details, address, and academic or
+      medical records) by <strong>Barangay 532, Zone 53 – Sampaloc, Manila</strong> solely for
+      evaluating, processing, and releasing my requested certificate or assistance program. My
+      information will not be shared with unauthorized third parties and will be retained only in
+      accordance with official barangay record-keeping rules.
+    </span>
+  </label>
+</div>
+
               <button
                 type="submit"
-                disabled={isSubmitting}
-                className={`w-full py-4 rounded-xl text-base font-black tracking-wide transition-all shadow-md border-0 ${isSubmitting
+                disabled={isSubmitting || !privacyAgreed}
+                className={`w-full py-4 rounded-xl text-base font-black tracking-wide transition-all shadow-md border-0 disabled:opacity-50 disabled:cursor-not-allowed ${isSubmitting
                   ? "bg-slate-400 cursor-not-allowed text-slate-100"
                   : "bg-[#0B2C6B] hover:bg-blue-900 text-white hover:shadow-lg cursor-pointer"
                   }`}

@@ -1,28 +1,34 @@
 import { useState, useEffect } from "react"
 import { Search, CheckCircle2, Clock, XCircle } from "lucide-react"
+import { useBarangay } from "../context/BarangayContext"
+
+const CURRENT_YEAR = new Date().getFullYear()
 
 const TYPE_INFO = {
   certificate: {
     name: "Certificate Request",
-    prefix: "BRGY532-2026-0001",
+    prefix: `BRGY532-${CURRENT_YEAR}-0001`,
   },
   educational: {
     name: "Educational Assistance",
-    prefix: "EDU532-2026-0001",
+    prefix: `EDU532-${CURRENT_YEAR}-0001`,
   },
   medical: {
     name: "Medical Assistance",
-    prefix: "MED532-2026-0001",
+    prefix: `MED532-${CURRENT_YEAR}-0001`,
   },
   financial: {
     name: "Financial Assistance",
-    prefix: "FIN532-2026-0001",
+    prefix: `FIN532-${CURRENT_YEAR}-0001`,
   },
 }
 
-export default function TrackingBox({ applications = [], selectedType }) {
+export default function TrackingBox({ selectedType }) {
+  const { API_URL: apiUrl } = useBarangay()
+
   const [trackRef, setTrackRef] = useState("")
   const [trackResult, setTrackResult] = useState(null)
+  const [isTracking, setIsTracking] = useState(false)
 
   // Automatically clear the search result when switching between transaction cards
   useEffect(() => {
@@ -30,46 +36,68 @@ export default function TrackingBox({ applications = [], selectedType }) {
     setTrackRef("")
   }, [selectedType])
 
-  function handleTrack(e) {
+  async function handleTrack(e) {
     if (e) e.preventDefault()
-    const clean = trackRef.trim().toLowerCase()
+    const clean = trackRef.trim().toUpperCase()
     if (!clean) return
 
-    const found = applications.find((a) => a.ref?.toLowerCase() === clean)
+    setIsTracking(true)
+    setTrackResult(null)
 
-    if (!found) {
-      setTrackResult({ notFound: true })
-      return
-    }
+    try {
+      const res = await fetch(`${apiUrl}/requests/track/${encodeURIComponent(clean)}`)
 
-    // Block reference numbers that belong to a different transaction card
-    if (selectedType && found.type !== selectedType) {
-      const actualName = TYPE_INFO[found.type]?.name || found.type
-      const currentName = TYPE_INFO[selectedType]?.name || selectedType
+      if (res.status === 404) {
+        setTrackResult({ notFound: true })
+        return
+      }
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        setTrackResult({
+          error: true,
+          message: data.message || "Unable to track your request right now. Please try again.",
+        })
+        return
+      }
+
+      // Block reference numbers that belong to a different transaction card
+      if (selectedType && data.type !== selectedType) {
+        const actualName = TYPE_INFO[data.type]?.name || data.type
+        const currentName = TYPE_INFO[selectedType]?.name || selectedType
+        setTrackResult({
+          wrongType: true,
+          message: `Invalid for ${currentName}. Reference No. "${data.ref}" belongs to ${actualName}. Please select the "${actualName}" card below to track this request.`,
+        })
+        return
+      }
+
+      setTrackResult(data)
+    } catch (err) {
       setTrackResult({
-        wrongType: true,
-        message: `Invalid for ${currentName}. Reference No. "${found.ref}" belongs to ${actualName}. Please select the "${actualName}" card below to track this request.`,
+        error: true,
+        message: "Cannot connect to the server. Please check your internet connection and try again.",
       })
-      return
+    } finally {
+      setIsTracking(false)
     }
-
-    setTrackResult(found)
   }
 
   const currentTypeInfo = selectedType ? TYPE_INFO[selectedType] : null
 
+  const hasValidResult =
+    trackResult && !trackResult.notFound && !trackResult.wrongType && !trackResult.error
+
   const isReadyOrApproved =
-    trackResult &&
-    !trackResult.notFound &&
-    !trackResult.wrongType &&
-    (trackResult.status === "Ready for Pickup" ||
-      trackResult.status === "Approved" ||
-      trackResult.status === "Released")
+    hasValidResult &&
+    ["Ready for Pickup", "Approved", "Released", "Claimed"].includes(trackResult.status)
+
+  const isCompleted =
+    hasValidResult && ["Released", "Claimed"].includes(trackResult.status)
 
   const isRejected =
-    trackResult &&
-    !trackResult.notFound &&
-    !trackResult.wrongType &&
+    hasValidResult &&
     (trackResult.status === "Rejected" || trackResult.status === "REJECTED")
 
   return (
@@ -103,20 +131,21 @@ export default function TrackingBox({ applications = [], selectedType }) {
           placeholder={
             currentTypeInfo
               ? `E.G. ${currentTypeInfo.prefix}`
-              : "E.G. BRGY532-2026-0001"
+              : `E.G. BRGY532-${CURRENT_YEAR}-0001`
           }
           className="flex-1 px-4 py-3 rounded-[10px] border border-slate-400 text-sm text-slate-900 font-mono uppercase placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0B2C6B] focus:border-[#0B2C6B]"
         />
         <button
           type="submit"
-          className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#0B2C6B] hover:bg-blue-900 text-white rounded-[10px] font-bold text-sm cursor-pointer transition shrink-0 border-0"
+          disabled={isTracking || !trackRef.trim()}
+          className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#0B2C6B] hover:bg-blue-900 disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-[10px] font-bold text-sm cursor-pointer transition shrink-0 border-0"
         >
           <Search className="w-4 h-4" />
-          <span>Track</span>
+          <span>{isTracking ? "Tracking..." : "Track"}</span>
         </button>
       </form>
 
-      {trackResult && trackResult.notFound && (
+      {trackResult?.notFound && (
         <div className="mt-3.5 p-3 rounded-[10px] bg-red-50 border border-red-300 text-red-700 text-xs font-semibold flex items-center gap-2">
           <XCircle className="w-4 h-4 shrink-0" />
           <span>
@@ -125,14 +154,21 @@ export default function TrackingBox({ applications = [], selectedType }) {
         </div>
       )}
 
-      {trackResult && trackResult.wrongType && (
+      {trackResult?.error && (
+        <div className="mt-3.5 p-3 rounded-[10px] bg-red-50 border border-red-300 text-red-700 text-xs font-semibold flex items-center gap-2">
+          <XCircle className="w-4 h-4 shrink-0" />
+          <span>{trackResult.message}</span>
+        </div>
+      )}
+
+      {trackResult?.wrongType && (
         <div className="mt-3.5 p-3 rounded-[10px] bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold flex items-center gap-2">
           <XCircle className="w-4 h-4 shrink-0 text-amber-700" />
           <span>{trackResult.message}</span>
         </div>
       )}
 
-      {trackResult && !trackResult.notFound && !trackResult.wrongType && (
+      {hasValidResult && (
         <div
           className={`mt-4 p-4 rounded-[10px] border text-xs space-y-1.5 ${
             isReadyOrApproved
@@ -160,9 +196,6 @@ export default function TrackingBox({ applications = [], selectedType }) {
           </div>
 
           <p className="m-0 pt-1">
-            <b>Applicant:</b> {trackResult.fullName}
-          </p>
-          <p className="m-0">
             <b>Request:</b>{" "}
             {trackResult.docType ||
               `${(trackResult.type || "").toUpperCase()} ASSISTANCE`}
@@ -178,16 +211,25 @@ export default function TrackingBox({ applications = [], selectedType }) {
             </p>
           )}
 
+          {isCompleted && (
+            <p className="m-0 pt-1 font-bold text-emerald-800 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>
+                COMPLETED — This request has already been marked{" "}
+                {trackResult.status}.
+              </span>
+            </p>
+          )}
+
           {isRejected && (
             <p className="m-0 pt-1 font-semibold text-red-800">
               <b>Reason / Remarks:</b>{" "}
               {trackResult.remarks ||
-                trackResult.staffRemarks ||
                 "Incomplete or unclear requirements. Please visit Barangay Hall 532."}
             </p>
           )}
 
-          {trackResult.status !== "Ready for Pickup" && !isRejected && (
+          {trackResult.status !== "Ready for Pickup" && !isCompleted && !isRejected && (
             <p className="m-0 pt-1 text-slate-600 flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-[#0B2C6B] shrink-0" />
               <span>

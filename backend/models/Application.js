@@ -112,6 +112,14 @@ const applicationSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    privacyConsent: {
+      type: Boolean,
+      default: false,
+    },
+    privacyConsentAt: {
+      type: Date,
+      default: null,
+    },
     isArchived: {
     type: Boolean,
     default: false,
@@ -119,5 +127,7 @@ const applicationSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+applicationSchema.index({ type: 1, isArchived: 1, status: 1 });
 
 module.exports = mongoose.model('Application', applicationSchema);
