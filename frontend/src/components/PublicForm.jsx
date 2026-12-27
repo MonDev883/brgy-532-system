@@ -220,6 +220,25 @@ function formatPrettyDate(isoStr) {
   return { shortDate, weekday }
 }
 
+function normalizePHMobile(value) {
+  let digits = (value || "").replace(/\D/g, "");
+
+  // Handle "+63 0917 123 4567" (common PH copy-paste format)
+  if (digits.startsWith("6309") && digits.length >= 13) {
+    digits = digits.slice(2);
+  }
+  // Handle "+63 917 123 4567" or "639171234567"
+  else if (digits.startsWith("639") && digits.length >= 12) {
+    digits = "0" + digits.slice(2);
+  }
+  // Handle 10-digit "917 123 4567" pasted without the leading 0
+  else if (digits.startsWith("9") && digits.length === 10) {
+    digits = "0" + digits;
+  }
+
+  return digits.slice(0, 11);
+}
+
 function isValidPHMobile(value) {
   const digits = (value || "").replace(/\D/g, "")
   if (!/^09\d{9}$/.test(digits)) return false
@@ -1107,11 +1126,14 @@ export default function PublicForm({ onSecretary }) {
                   <input
                     type="tel"
                     inputMode="numeric"
-                    maxLength={11}
                     value={mobile}
-                    onChange={(e) => { setMobile(e.target.value.replace(/\D/g, "").slice(0, 11)) }}
+                    onChange={(e) => setMobile(normalizePHMobile(e.target.value))}
                     placeholder="09XXXXXXXXX"
-                    className={`${inputClass} ${mobile && !isValidPHMobile(mobile) ? "border-red-500 bg-red-50 focus:ring-red-500" : mobile && isValidPHMobile(mobile) ? "border-emerald-500 bg-emerald-50 focus:ring-emerald-600" : ""
+                    className={`${inputClass} ${mobile && !isValidPHMobile(mobile)
+                        ? "border-red-500 bg-red-50 focus:ring-red-500"
+                        : mobile && isValidPHMobile(mobile)
+                          ? "border-emerald-500 bg-emerald-50 focus:ring-emerald-600"
+                          : ""
                       }`}
                   />
                   {mobile && !isValidPHMobile(mobile) && <p className="m-0 mt-1.5 text-[11px] font-bold text-red-600">Enter a valid 11-digit PH mobile number starting with 09.</p>}

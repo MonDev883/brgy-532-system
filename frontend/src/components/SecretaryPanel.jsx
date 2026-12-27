@@ -339,7 +339,7 @@ export default function SecretaryPanel({ onLogout }) {
 
     let remarks = "";
     if (nextStatus === "Rejected") {
-      const reason = window.prompt("Enter reason for rejection:", "Incomplete or unclear requirements.");
+      const reason = window.prompt("Enter reason for rejection (applicant will see this in tracking):", "Incomplete or unclear requirements.");
       if (reason === null) return; // User cancelled the prompt
       remarks = reason;
     }

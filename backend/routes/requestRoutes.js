@@ -192,7 +192,7 @@ router.get('/track/:ref', publicTrackLimiter, async (req, res) => {
       ref: rawRef,
       isArchived: { $ne: true }
     })
-      .select('ref type docType status chosenDate chosenTime remarks createdAt')
+      .select('-_id ref type docType status chosenDate chosenTime remarks createdAt')
       .lean();
 
     if (!record) {
@@ -248,11 +248,10 @@ router.post('/', publicSubmitLimiter, async (req, res) => {
 
     if (existingActive) {
       return res.status(409).json({
-        message: `You already have an active ${
-          cleanData.type === 'certificate'
+        message: `You already have an active ${cleanData.type === 'certificate'
             ? 'Certificate request'
             : `${cleanData.type} Assistance application`
-        }. Please wait for it to be processed or claimed before submitting another one.`
+          }. Please wait for it to be processed or claimed before submitting another one.`
       });
     }
 
