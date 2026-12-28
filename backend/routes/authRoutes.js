@@ -7,6 +7,7 @@ const Admin = require('../models/Admin');
 
 // IMPORT YOUR SECURITY MIDDLEWARE HERE
 const { protect, authorizeRoles } = require('../middleware/authMiddleware');
+const ALLOWED_ROLES = ['Staff', 'Secretary', 'Captain'];
 
 // Strict rate limiter to prevent brute-force login attacks
 const loginLimiter = rateLimit({
@@ -27,7 +28,7 @@ router.post('/login', loginLimiter, async (req, res) => {
       typeof username !== 'string' ||
       typeof password !== 'string' ||
       !username.trim() ||
-      !password 
+      !password
     ) {
       return res.status(400).json({ message: 'Username and password are required.' });
     }
@@ -36,52 +37,52 @@ router.post('/login', loginLimiter, async (req, res) => {
 
     if (admin && (await bcrypt.compare(password, admin.password))) {
       const token = jwt.sign(
-        { id: admin._id, role: admin.role }, 
-        process.env.JWT_SECRET, 
+        { id: admin._id, role: admin.role },
+        process.env.JWT_SECRET,
         { expiresIn: '12h' }
       );
-     return res.json({ token, username: admin.username, role: admin.role });
-    } 
-    
-      return res.status(401).json({ message: 'Invalid username or password' });
-    } catch (err) {
-      console.log("❌ LOGIN ERROR:", err);
-      return res.status(500).json({ message: 'Server error during login.' });
+      return res.json({ token, username: admin.username, role: admin.role });
     }
+
+    return res.status(401).json({ message: 'Invalid username or password' });
+  } catch (err) {
+    console.log("❌ LOGIN ERROR:", err);
+    return res.status(500).json({ message: 'Server error during login.' });
+  }
 });
 
 // 2. GET /api/auth/users - Fetch all staff accounts (Protected)
 router.get('/users', protect, authorizeRoles('Secretary', 'Captain', 'Secretary (Full Admin)'), async (req, res) => {
   try {
-    const users = await Admin.find({}).select('-password').sort({ createAt: -1 }); 
+    const users = await Admin.find({}).select('-password').sort({ createAt: -1 });
     return res.json(users);
   } catch (err) {
     console.error('❌ FETCH USERS ERROR:', err);
     res.status(500).json({ message: 'Failed to fetch users.' });
   }
 });
-  
+
 // 3. POST /api/auth/register - Create a new staff account (Protected)
 router.post('/register', protect, authorizeRoles('Secretary', 'Captain', 'Secretary (Full Admin)'), async (req, res) => {
   try {
     const { username, password, role } = req.body || {};
 
     if (typeof username !== 'string' || !username.trim()) {
-        return res.status(400).json({ message: 'Valid username is required.' });
-      }
+      return res.status(400).json({ message: 'Valid username is required.' });
+    }
 
-      if (typeof password !== 'string' || password.length < 8) {
-        return res.status(400).json({ message: 'Password must be at least 8 characters long.' });
-      }
+    if (typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({ message: 'Password must be at least 8 characters long.' });
+    }
 
-      const cleanUsername = username.trim();
-      const assignedRole = role ? String(role).trim() : 'Staff';
+    const cleanUsername = username.trim();
+    const assignedRole = role ? String(role).trim() : 'Staff';
 
-      if (!ALLOWED_ROLES.includes(assignedRole)) {
-        return res.status(400).json({
-          message: `Invalid role. Allowed roles: ${ALLOWED_ROLES.join(', ')}.`
-        });
-      }
+    if (!ALLOWED_ROLES.includes(assignedRole)) {
+      return res.status(400).json({
+        message: `Invalid role. Allowed roles: ${ALLOWED_ROLES.join(', ')}.`
+      });
+    }
 
     const existing = await Admin.findOne({ username: cleanUsername });
     if (existing) {
@@ -97,9 +98,9 @@ router.post('/register', protect, authorizeRoles('Secretary', 'Captain', 'Secret
       role: assignedRole
     });
 
-    res.status(201).json({ 
-      message: 'Account created successfully!', 
-      user: { _id: newUser._id, username: newUser.username, role: newUser.role } 
+    res.status(201).json({
+      message: 'Account created successfully!',
+      user: { _id: newUser._id, username: newUser.username, role: newUser.role }
     });
   } catch (err) {
     console.error('❌ REGISTER CRASH DETAILS:', err);
