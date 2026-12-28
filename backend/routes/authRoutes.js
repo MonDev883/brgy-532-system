@@ -52,7 +52,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 });
 
 // 2. GET /api/auth/users - Fetch all staff accounts (Protected)
-router.get('/users', protect, authorizeRoles('Secretary', 'Captain', 'Secretary (Full Admin)'), async (req, res) => {
+router.get('/users', protect, authorizeRoles('Secretary'), async (req, res) => {
   try {
     const users = await Admin.find({}).select('-password').sort({ createAt: -1 });
     return res.json(users);
@@ -63,7 +63,7 @@ router.get('/users', protect, authorizeRoles('Secretary', 'Captain', 'Secretary 
 });
 
 // 3. POST /api/auth/register - Create a new staff account (Protected)
-router.post('/register', protect, authorizeRoles('Secretary', 'Captain', 'Secretary (Full Admin)'), async (req, res) => {
+router.post('/register', protect, authorizeRoles('Secretary'), async (req, res) => {
   try {
     const { username, password, role } = req.body || {};
 

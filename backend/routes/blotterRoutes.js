@@ -31,7 +31,7 @@ const pickBlotterFields = (body = {}) => {
 
 // GET /api/blotters
 // PROTECTED: Only authorized barangay officials can view the blotter logbook
-router.get('/', protect, authorizeRoles('Secretary', 'Captain', 'Lupon', 'Staff'), async (req, res) => {
+router.get('/', protect, authorizeRoles('Secretary', 'Captain', 'Staff'), async (req, res) => {
   try {
     const blotters = await Blotter.find({ isArchived: { $ne: true } }).sort({ createdAt: -1 });
     res.json(blotters);
@@ -43,7 +43,7 @@ router.get('/', protect, authorizeRoles('Secretary', 'Captain', 'Lupon', 'Staff'
 
 // GET /api/blotters/archives
 // PROTECTED: Fetch only the archived blotter records
-router.get('/archives', protect, authorizeRoles('Secretary', 'Captain', 'Lupon', 'Staff'), async (req, res) => {
+router.get('/archives', protect, authorizeRoles('Secretary', 'Captain', 'Staff'), async (req, res) => {
   try {
     // Specifically looking for records where isArchived is exactly true
     const archivedBlotters = await Blotter.find({ isArchived: true }).sort({ updatedAt: -1 });
@@ -56,7 +56,7 @@ router.get('/archives', protect, authorizeRoles('Secretary', 'Captain', 'Lupon',
 
 // POST /api/blotters
 // PROTECTED: Only authorized barangay officials can create a new blotter record
-router.post('/', protect, authorizeRoles('Secretary', 'Captain', 'Lupon'), async (req, res) => {
+router.post('/', protect, authorizeRoles('Secretary'), async (req, res) => {
   try {
     const cleanData = pickBlotterFields(req.body);
     const finalCaseNo = String(req.body?.caseNo || req.body?.id || '').trim();
@@ -97,7 +97,7 @@ router.post('/', protect, authorizeRoles('Secretary', 'Captain', 'Lupon'), async
 
 // PATCH /api/blotters/:caseNo/status
 // PROTECTED: Only authorized barangay officials can settle or endorse cases
-router.patch('/:caseNo/status', protect, authorizeRoles('Secretary', 'Captain', 'Lupon'), async (req, res) => {
+router.patch('/:caseNo/status', protect, authorizeRoles('Secretary'), async (req, res) => {
   try {
     const { status: nextStatus } = req.body || {};
     const blotter = await Blotter.findOne({ caseNo: req.params.caseNo });
@@ -133,7 +133,7 @@ router.patch('/:caseNo/status', protect, authorizeRoles('Secretary', 'Captain', 
 
 // PATCH /api/blotters/:caseNo/archive
 // PROTECTED: Only authorized officials can archive records
-router.patch('/:caseNo/archive', protect, authorizeRoles('Secretary', 'Captain', 'Lupon'), async (req, res) => {
+router.patch('/:caseNo/archive', protect, authorizeRoles('Secretary'), async (req, res) => {
   try {
     const blotter = await Blotter.findOne({ caseNo: req.params.caseNo });
 
@@ -153,7 +153,7 @@ router.patch('/:caseNo/archive', protect, authorizeRoles('Secretary', 'Captain',
 
 // PATCH /api/blotters/:caseNo/unarchive
 // PROTECTED: Restore an archived blotter back to the active logbook
-router.patch('/:caseNo/unarchive', protect, authorizeRoles('Secretary', 'Captain', 'Lupon'), async (req, res) => {
+router.patch('/:caseNo/unarchive', protect, authorizeRoles('Secretary'), async (req, res) => {
   try {
     const blotter = await Blotter.findOne({ caseNo: req.params.caseNo });
 

@@ -53,7 +53,7 @@ router.get('/:id', protect, authorizeRoles('Secretary', 'Captain', 'Staff'), asy
 });
 
 // POST /api/residents
-router.post('/', protect, authorizeRoles('Secretary', 'Captain', 'Staff'), async (req, res) => {
+router.post('/', protect, authorizeRoles('Secretary', 'Staff'), async (req, res) => {
   try {
     const created = await Resident.create(pickResidentFields(req.body));
     res.status(201).json(created);
@@ -67,7 +67,7 @@ router.post('/', protect, authorizeRoles('Secretary', 'Captain', 'Staff'), async
 });
 
 // PUT /api/residents/:id
-router.put('/:id', protect, authorizeRoles('Secretary', 'Captain', 'Staff'), async (req, res) => {
+router.put('/:id', protect, authorizeRoles('Secretary', 'Staff'), async (req, res) => {
   try {
     const updated = await Resident.findByIdAndUpdate(
       req.params.id,
@@ -87,7 +87,7 @@ router.put('/:id', protect, authorizeRoles('Secretary', 'Captain', 'Staff'), asy
 });
 
 // DELETE /api/residents/:id
-router.delete('/:id', protect, authorizeRoles('Secretary', 'Captain'), async (req, res) => {
+router.delete('/:id', protect, authorizeRoles('Secretary'), async (req, res) => {
   try {
     const deleted = await Resident.findByIdAndDelete(req.params.id);
     if (!deleted) return res.status(404).json({ message: 'Resident not found' });

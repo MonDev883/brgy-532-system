@@ -34,7 +34,7 @@ router.get('/settings', async (req, res) => {
 
 // PUT /api/assistance/settings/:key
 // SECURED: Added protect and authorizeRoles so only the Secretary can save changes
-router.put('/settings/:key', protect, authorizeRoles('Secretary', 'Captain'), async (req, res) => {
+router.put('/settings/:key', protect, authorizeRoles('Secretary'), async (req, res) => {
   try {
     const { key } = req.params;
     if (!['educational', 'financial', 'medical'].includes(key)) {

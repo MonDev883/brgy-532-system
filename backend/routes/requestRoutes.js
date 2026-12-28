@@ -399,7 +399,7 @@ router.get('/archives', protect, authorizeRoles('Secretary', 'Captain', 'Staff')
 
 // PUT /api/requests/settings/:key
 // PROTECTED: Only the Secretary (and Captain) can modify the system settings
-router.put('/settings/:key', protect, authorizeRoles('Secretary', 'Captain'), async (req, res) => {
+router.put('/settings/:key', protect, authorizeRoles('Secretary'), async (req, res) => {
   try {
     const { key } = req.params;
     if (!['educational', 'financial', 'medical'].includes(key)) {
@@ -481,7 +481,7 @@ router.patch('/:ref/status', protect, authorizeRoles('Secretary', 'Captain', 'St
 });
 
 // PATCH /api/requests/:id/archive
-router.patch('/:id/archive', protect, authorizeRoles('Secretary', 'Captain', 'Staff'), async (req, res) => {
+router.patch('/:id/archive', protect, authorizeRoles('Secretary', 'Staff'), async (req, res) => {
   try {
     const record = await Application.findById(req.params.id);
     if (!record) return res.status(404).json({ message: 'Record not found.' });
@@ -496,7 +496,7 @@ router.patch('/:id/archive', protect, authorizeRoles('Secretary', 'Captain', 'St
 
 // PATCH /api/requests/:id/unarchive
 // PROTECTED: Restore an archived application/certificate
-router.patch('/:id/unarchive', protect, authorizeRoles('Secretary', 'Captain', 'Staff'), async (req, res) => {
+router.patch('/:id/unarchive', protect, authorizeRoles('Secretary', 'Staff'), async (req, res) => {
   try {
     const record = await Application.findById(req.params.id);
     if (!record) return res.status(404).json({ message: 'Record not found.' });
