@@ -3,37 +3,52 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const Admin = require('./models/Admin');
 
-async function seedEmployer() {
+async function seedAdmin() {
+  const username = process.env.SEED_ADMIN_USERNAME;
+  const password = process.env.SEED_ADMIN_PASSWORD;
+
+  if (!process.env.MONGO_URI) {
+    console.error('MONGO_URI is required.');
+    process.exit(1);
+  }
+
+  if (!username || !password) {
+    console.error('SEED_ADMIN_USERNAME and SEED_ADMIN_PASSWORD are required.');
+    process.exit(1);
+  }
+
+  if (password.length < 12) {
+    console.error('SEED_ADMIN_PASSWORD must be at least 12 characters.');
+    process.exit(1);
+  }
+
   try {
     await mongoose.connect(process.env.MONGO_URI);
-    console.log('Connected to Database...');
 
-    // Check if employer account already exists
-    const existingEmployer = await Admin.findOne({ username: 'employer' });
-    if (existingEmployer) {
-      console.log('✅ Employer account already exists.');
-      process.exit();
+    const existingAdmin = await Admin.findOne({ username });
+    if (existingAdmin) {
+      console.log('Seed admin account already exists. No changes made.');
+      await mongoose.disconnect();
+      process.exit(0);
     }
 
-    // Hash the professional password
     const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash('Portfolio2026', salt);
+    const hashedPassword = await bcrypt.hash(password, salt);
 
-    // Create the employer with the Secretary role for full access
     await Admin.create({
-      username: 'employer',
+      username,
       password: hashedPassword,
       role: 'Secretary',
     });
 
-    console.log('✅ Employer account created successfully!');
-    console.log('Username: employer');
-    console.log('Password: Portfolio2026');
-    process.exit();
+    console.log('Seed Secretary account created.');
+    await mongoose.disconnect();
+    process.exit(0);
   } catch (err) {
-    console.error('Error creating employer:', err);
+    console.error('Seed admin failed:', err.message);
+    await mongoose.disconnect();
     process.exit(1);
   }
 }
 
-seedEmployer();
+seedAdmin();
