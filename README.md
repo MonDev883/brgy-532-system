@@ -1,13 +1,24 @@
 # Barangay 532 Management System & Public Portal
 
-A full-stack MERN web application that digitizes front-desk work at a barangay hall. Applicants can submit educational, financial, and medical assistance requests online and check application status using a reference number. Authorized staff manage the assistance queue, slots, schedule, resident records, official certificates, and the blotter logbook from a role-based, mobile-friendly dashboard.
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-000000?logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB_Atlas-47A248?logo=mongodb&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
 
-> **Data privacy:** This repository and its screenshots must use fictional sample data only. The live system handles actual barangay operations, so real applicant and resident records belong only in the private backend database. Never commit, publish, or screenshot real records, staff credentials, tokens, or environment values.
+A full-stack MERN web application that digitizes front-desk work at a barangay hall. Applicants request educational, medical, and financial assistance online and track their status with a reference number. Authorized staff manage queues, slots, schedules, resident records, official certificates, and the blotter logbook from a role-based, mobile-friendly dashboard.
+
+**[Visit the Public Portal](https://brgy-532-system.vercel.app/)** · [Screenshots](#screenshots) · [Local Setup](#local-installation--setup)
+
+> [!IMPORTANT]
+> This repository and its screenshots use fictional sample data only. The live system handles actual barangay operations, so real applicant and resident records belong only in the private backend database. Never commit, publish, or screenshot real records, staff credentials, tokens, or environment values.
 
 ## Table of Contents
 
 - [Live System](#live-system)
 - [Goals](#goals)
+- [How It Works](#how-it-works)
 - [Core Features](#core-features)
 - [User Roles](#user-roles)
 - [Screenshots](#screenshots)
@@ -28,72 +39,86 @@ A full-stack MERN web application that digitizes front-desk work at a barangay h
 | Public Portal | https://brgy-532-system.vercel.app/ |
 | Backend API Base | https://brgy-532-backend.onrender.com/api |
 
-Applicants can use the public portal to submit an assistance application and check application status using their reference number. Assistance types include educational, financial, and medical assistance, subject to available slots and the schedule set by the Secretary.
+Applications are subject to available slots and the schedule set by the Secretary.
 
-The Secretary Panel is restricted to authorized barangay staff accounts. No public demo account is provided, and staff credentials must not be shared or published.
+The Secretary Panel is restricted to authorized barangay staff. No public demo account is provided, and staff credentials must not be shared or published.
 
-The first backend request may take longer while the backend service wakes up.
+> [!NOTE]
+> The first request may take longer while the backend service wakes up.
 
 ## Goals
 
 - Replace handwritten logbooks and manual scheduling with searchable digital records.
-- Give applicants a clear way to submit public assistance requests online.
+- Give applicants a clear way to submit assistance requests online.
 - Help staff manage slots, schedules, and application queues consistently.
 - Produce official documents that print correctly on short and folio paper.
 - Separate public access from staff-only records and actions.
 
+## How It Works
+
+```mermaid
+flowchart LR
+    A[Applicant] --> F[React frontend on Vercel]
+    S[Barangay staff] --> F
+    F --> B[Express API on Render]
+    B --> D[(MongoDB Atlas)]
+```
+
+1. An applicant submits an assistance request through the public portal.
+2. The backend checks for duplicates and available slots.
+3. The applicant uses the reference number to track the status.
+4. Staff verify identity and supporting documents in person before approval or release.
+
 ## Core Features
-
-### Access control
-
-- The public portal requires no account for assistance application submission and reference number tracking.
-- Staff functions require login and role-based authorization.
-- The Secretary Panel includes assistance slot settings, schedule settings, and staff account creation.
 
 ### Public assistance queue
 
-- Supports **Educational**, **Medical**, and **Financial** assistance applications.
-- The Secretary sets slot limits and available schedule options for each assistance type.
-- The public form validates required fields and Philippine mobile number format, and records applicant consent.
-- The backend checks duplicate submissions and slot availability during submission.
-- Residency is self-declared online and verified by staff in person with identity and supporting documents before approval or release.
-- Reference tracking returns limited status information only, not the full application record.
-- Staff review applications in the queue, update application status, and archive completed or rejected records.
+- Holiday and closed-date schedule blocking lets the Secretary block specific dates (such as holidays or suspensions),      automatically hiding them on the public form, displaying an upcoming closed-dates notice, and rejecting bypassed submissions on the backend.
+- Supports **Educational**, **Medical**, and **Financial** assistance applications, with no account required.
+- Validates required fields and Philippine mobile number format, and records applicant consent.
+- Checks duplicate submissions and slot availability during submission.
+- Treats residency as self-declared online, then verified by staff in person.
+- Returns limited status information through reference tracking, not the full application record.
+- Lets staff review applications, update status, and archive completed or rejected records.
+
+### Slots and scheduling
+
+- The Secretary sets slot limits and schedule options for each assistance type.
+- Holiday and closed-date blocking is applied in the interface and enforced on the server.
 
 ### Resident records
 
-- Authorized staff maintain resident records, including create, search, update, and delete functions.
+- Staff can create, search, and update resident records. Only the Secretary can delete them.
 
 ### Official document generation
 
-- Custom print layouts hide the interface and set physical paper margins for **Short (8.5" x 11")** and **Folio (8.5" x 13")** paper.
-- Used for certificates and blotter reports.
+- Print layouts for certificates and blotter reports hide the interface and set physical margins.
+- Supports **Short (8.5" x 11")** and **Folio (8.5" x 13")** paper.
 
 ### Barangay blotter logbook
 
-- Incident tracking with status workflows: **Recorded**, **Settled**, and **Endorsed to Lupon**.
-- Closed blotter records can be archived separately from the active list.
+- Tracks incidents as **Recorded**, **Settled**, or **Endorsed to Lupon**.
+- Keeps closed records archived separately from the active list.
 
-### Mobile-first design
+### Access control and mobile design
 
-- Responsive layouts, horizontally scrollable data tables, and touch-friendly confirmation dialogs for phone and desktop use.
+- Staff functions require login and role-based authorization.
+- Responsive layouts, scrollable tables, and touch-friendly dialogs work on phone and desktop.
 
 ## User Roles
 
 | Role | Access |
 | --- | --- |
-| **Public Applicant** | No account required. Can submit an assistance application and track limited status information using a reference number. |
-| **General Staff** | Can view the assistance queue and archives, update application status, archive or unarchive applications, view resident records, create or update resident records, and view blotter records and archives. |
-| **Secretary** | Manages system data. Has staff processing access, updates assistance slots and schedule settings, lists and creates staff accounts, deletes resident records, and creates or updates blotter records. |
-| **Captain** | Oversees and approves. Can view the assistance queue, archives, resident records, and blotter records, and can update assistance application status for approval or rejection. Cannot change settings, manage staff accounts, edit or delete resident records, archive applications, or manage blotter records. |
+| **Public Applicant** | No account required. Submits assistance applications and tracks limited status information by reference number. |
+| **General Staff** | Views the assistance queue and archives; updates application status; archives and unarchives applications; views, creates, and updates resident records; views blotter records and archives. |
+| **Secretary** | Manages system data. Has staff processing access; updates slot and schedule settings; lists and creates staff accounts; deletes resident records; creates and updates blotter records. |
+| **Captain** | Oversees and approves. Views the assistance queue, archives, resident records, and blotter records; approves or rejects applications; manages holiday and closed-date schedules. Cannot change slot settings, manage staff accounts, edit or delete resident records, archive applications, or manage blotter records. |
 
-Access is enforced by protected backend routes with role checks, not only by hiding interface sections. The staff account management section is shown only to the Secretary role.
-
-**Endorsed to Lupon** is a blotter workflow status, not a current login role.
+Access is enforced by protected backend routes with role checks, not only by hiding interface sections. **Endorsed to Lupon** is a blotter status, not a login role.
 
 ## Screenshots
 
-All screenshots use fictional sample data created for documentation. They do not show real applicant, resident, blotter, or certificate records, staff accounts, credentials, tokens, or environment values.
+All screenshots use fictional sample data.
 
 | Public portal | Assistance queue |
 | :---: | :---: |
@@ -116,7 +141,7 @@ All screenshots use fictional sample data created for documentation. They do not
 | Database | MongoDB Atlas with Mongoose |
 | Authentication and Security | JSON Web Tokens (JWT), bcryptjs, Helmet, CORS, express-rate-limit |
 | Configuration | dotenv |
-| Deployment | Vercel for the frontend, Render for the backend |
+| Deployment | Vercel (frontend), Render (backend) |
 
 ## Project Structure
 
@@ -126,6 +151,7 @@ brgy-532-system/
 |-- backend/    # Express API: models, routes, middleware, authentication
 |-- frontend/   # React and Vite: public portal and staff panel
 `-- README.md
+```
 
 ## Local Installation & Setup
 
@@ -147,17 +173,10 @@ cd brgy-532-system
 ```bash
 cd backend
 npm install
+cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
 ```
 
-Create your local backend environment file from the example:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-On macOS or Linux, use `cp .env.example .env`.
-
-Edit `backend/.env` and replace every placeholder with local development values:
+Replace every placeholder in `backend/.env` with local development values:
 
 ```env
 PORT=5000
@@ -175,7 +194,7 @@ SEED_ADMIN_PASSWORD=use_a_long_unique_local_password
 | `JWT_SECRET` | Secret used to sign login tokens. Use a long random value |
 | `CLIENT_URL` | Website address allowed to call the API through CORS |
 | `SEED_ADMIN_USERNAME` | Username for the first local Secretary account |
-| `SEED_ADMIN_PASSWORD` | Password for the first local Secretary account. Use at least 12 characters |
+| `SEED_ADMIN_PASSWORD` | Password for that account. Use at least 12 characters |
 
 For a fresh local database only, create the first Secretary account:
 
@@ -183,7 +202,8 @@ For a fresh local database only, create the first Secretary account:
 node seedAdmin.js
 ```
 
-After the seed succeeds, remove `SEED_ADMIN_PASSWORD` from `backend/.env`. Do not run the seed against the production database, and do not keep seed credentials set in production hosting environment variables.
+> [!WARNING]
+> After the seed succeeds, remove `SEED_ADMIN_PASSWORD` from `backend/.env`. Never run the seed against the production database, and never keep seed credentials in production environment variables.
 
 Start the backend:
 
@@ -200,15 +220,8 @@ Open a second terminal from the project root:
 ```bash
 cd frontend
 npm install
+cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
 ```
-
-Create your local frontend environment file from the example:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-On macOS or Linux, use `cp .env.example .env`.
 
 The default local value is:
 
@@ -222,81 +235,67 @@ Start the frontend:
 npm run dev
 ```
 
-Open `http://localhost:5173`.
-
-Additional staff accounts are created by the Secretary role inside the staff panel after login.
+Open `http://localhost:5173`. The Secretary creates additional staff accounts inside the staff panel.
 
 Never commit real `.env` files. Commit only `.env.example` files with placeholder values.
 
 ## Printing Official Documents
 
 1. Open the certificate or blotter report from the staff panel and click **Print**.
-2. Choose the paper size that matches the layout: **Short (8.5" x 11")** or **Folio (8.5" x 13")**.
+2. Choose the matching paper size: **Short (8.5" x 11")** or **Folio (8.5" x 13")**.
 3. Set **Margins** to Default and **Scale** to 100%.
 4. Turn on **Background graphics** if the document has colored parts.
-5. Check names, dates, reference or case details, and the full print preview before printing on official paper.
+5. Check names, dates, and reference or case details in the print preview.
 
-Settings can differ slightly between browsers and printers, so do a test print first. Do not use real resident, applicant, or blotter records for documentation screenshots or sample printouts.
+Settings differ slightly between browsers and printers, so do a test print first using sample data.
 
 ## Deployment
 
 | Part | Host | Setup |
 | --- | --- | --- |
-| Backend | Render | Root directory `backend`, build command `npm install`, start command `npm start`, and production environment variables set in Render |
-| Frontend | Vercel | Root directory `frontend`, with `VITE_API_URL` set to the backend address followed by `/api` |
-| Database | MongoDB Atlas | Use a database user with only the permissions the app needs and a strong unique password |
+| Backend | Render | Root directory `backend`, build command `npm install`, start command `npm start` |
+| Frontend | Vercel | Root directory `frontend` |
+| Database | MongoDB Atlas | Database user with only the permissions the app needs and a strong unique password |
 
-Production environment variable names:
-
-| Host | Variables |
+| Host | Production variables |
 | --- | --- |
 | Render | `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL` |
-| Vercel | `VITE_API_URL` |
+| Vercel | `VITE_API_URL` (backend address followed by `/api`) |
 
-Set `CLIENT_URL` on Render to the deployed frontend address. Because `VITE_API_URL` is built into the frontend, redeploy the frontend after changing it. The frontend includes `vercel.json` so page refreshes rewrite to `/index.html` for client-side routing.
-
-Do not set `SEED_ADMIN_PASSWORD` in production after initial setup. Production secrets belong only in hosting environment settings, never in the repository.
+Set `CLIENT_URL` to the deployed frontend address. Because `VITE_API_URL` is built into the frontend, redeploy after changing it. The included `vercel.json` rewrites page refreshes to `/index.html` for client-side routing.
 
 ## Security & Data Privacy
 
 - Passwords are hashed with bcryptjs and never stored as plain text.
-- Login uses signed JWTs, and role access is checked on protected backend routes.
-- Secretary manages system data, while Captain access is limited to oversight and assistance status approval or rejection.
-- Staff data routes require authentication. Public tracking returns limited status information only, and archived applications are not shown through public tracking.
-- Public slot counts expose counts only, not applicant records.
-- Rate limiting is applied to login, public application submission, and public tracking.
-- Helmet and CORS are enabled on the backend, with the allowed frontend origin configured through `CLIENT_URL`.
-- Production secrets belong in hosting environment variables. The repository includes only `.env.example` files with placeholder values.
-- This repository and its screenshots use fictional sample data only. Real applicant, resident, blotter, and certificate records belong only in the private backend database.
-- Barangay records, especially blotter entries, are personal data covered by the Data Privacy Act of 2012 (RA 10173). Before real use, the barangay should confirm its obligations with the municipal or city office, limit access to those who need it, and keep regular backups.
+- Login uses signed JWTs, and roles are checked on protected backend routes.
+- Public tracking returns limited status information only and excludes archived applications.
+- Public slot counts expose numbers only, not applicant records.
+- Login, application submission, and tracking are rate limited.
+- Helmet and CORS are enabled, with the allowed origin set through `CLIENT_URL`.
+- Production secrets stay in hosting environment settings, never in the repository.
+- Barangay records, especially blotter entries, involve personal data covered by the Data Privacy Act of 2012 (RA 10173). The barangay should confirm its obligations with the municipal or city office, limit access to those who need it, and keep regular backups.
 
 ## Roadmap
 
-- Holiday schedule blocking for closed dates
-- Atomic slot reservation to prevent race conditions when the last slot is taken concurrently
-- Reduced backend cold start impact and clearer loading states during wake-up
-- Staff account password change, disable, and delete flows in the panel
-- Database-backed account checks so deleted or disabled staff accounts lose access immediately
-- Activity log of who changed what
-- Automatic backups and a restore tool
-- SMS and email notifications for queue confirmations
-- QR codes to verify printed certificates
-- Reports and monthly summaries
-- Automated tests for authorization, slot counting, and public tracking privacy
+- [ ] Stronger slot reservation handling
+- [ ] Clearer loading states and shorter backend wake-up delays
+- [ ] Expanded staff account management
+- [ ] Activity log of who changed what
+- [ ] Automatic backups and a restore tool
+- [ ] SMS and email queue confirmations
+- [ ] QR verification for printed certificates
+- [ ] Monthly reports and summaries
+- [ ] Automated tests for authorization, slot counting, and tracking privacy
 
 ## What This Project Demonstrates
 
-- Role-based access control with JWT authentication and server-side authorization checks
-- A public application flow with limited tracking information and privacy-aware responses
-- Slot and schedule management for barangay assistance programs
+- Server-enforced, role-based access control with JWT authentication
+- A privacy-aware public application and tracking flow
 - A REST API built with Express, MongoDB Atlas, and Mongoose
-- Rate limiting for login, public submission, and public tracking endpoints
-- Print-ready certificate and blotter layouts with CSS print media queries
-- Responsive, touch-friendly interfaces for residents and staff
+- Print-ready official documents using CSS print media queries
 - Full-stack deployment with Vercel, Render, and MongoDB Atlas
-- Data privacy practices for fictional documentation data and private production records
 
 ## Author
 
-Raymond Cardel Mancera  
+**Raymond Cardel Mancera**  
 GitHub: [@MonDev883](https://github.com/MonDev883)
