@@ -73,7 +73,7 @@ router.get('/settings', async (req, res) => {
 router.put(
   '/settings/holidays',
   protect,
-  authorizeRoles('Secretary', 'Captain'),
+  authorizeRoles('Secretary'),
   async (req, res) => {
     try {
       if (!Array.isArray(req.body?.closedDates)) {

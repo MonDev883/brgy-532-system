@@ -1160,7 +1160,7 @@ export default function SecretaryPanel({ onLogout }) {
             </div>
             {/* 3. ASSISTANCE APPLICATIONS QUEUE */}
             {/* 2B. HOLIDAY & CLOSED DATES MANAGER (SECRETARY & CAPTAIN) */}
-            {(userRole === "Secretary" || userRole === "Captain") && (
+            {userRole === "Secretary" && (
               <div className={cardBoxClass}>
                 <div className="flex flex-wrap justify-between items-center gap-4 border-b border-slate-200 pb-5 mb-6">
                   <div>
