@@ -30,7 +30,7 @@ const settingSchema = new mongoose.Schema(
       default: ['Mon', 'Wed', 'Fri'],
     },
     timeSlots: {
-      type: [string],
+      type: [String],
       default: [],
     },
     requirements: {
