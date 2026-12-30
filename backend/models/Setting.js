@@ -1,16 +1,27 @@
 const mongoose = require('mongoose');
 
+const closedDateSchema = new mongoose.Schema(
+  {
+    date: { type: String, required: true, trim: true }, // YYYY-MM-DD
+    reason: {
+      type: String,
+      trim: true,
+      default: 'Holiday / Barangay Hall Closed',
+    },
+  },
+  { _id: false }
+);
+
 const settingSchema = new mongoose.Schema(
   {
     key: {
       type: String,
       required: true,
       unique: true,
-      enum: ['educational', 'financial', 'medical'],
+      enum: ['educational', 'financial', 'medical', 'holidays'],
     },
     totalSlots: {
       type: Number,
-      required: true,
       default: 0,
       min: 0,
     },
@@ -19,16 +30,15 @@ const settingSchema = new mongoose.Schema(
       default: ['Mon', 'Wed', 'Fri'],
     },
     timeSlots: {
-      type: [String],
-      default: [
-        'Morning Batch • 08:00 AM - 09:00 AM',
-        'Morning Batch • 10:00 AM - 11:00 AM',
-        'Afternoon Batch • 01:00 PM - 02:00 PM',
-        'Afternoon Batch • 02:00 PM - 03:00 PM',
-      ],
+      type: [string],
+      default: [],
     },
     requirements: {
       type: [String],
+      default: [],
+    },
+    closedDates: {
+      type: [closedDateSchema],
       default: [],
     },
   },
