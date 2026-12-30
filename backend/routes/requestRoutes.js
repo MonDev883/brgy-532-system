@@ -12,6 +12,21 @@ const TERMINAL_STATUSES = ['Released', 'Rejected', 'Claimed'];
 
 const escapeRegex = (str = '') => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+const getManilaTodayISO = () =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+
+const getDayNameFromISO = (dateStr = '') => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return null;
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()];
+};
+
 const normalizeName = (str = '') =>
   String(str).trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -238,6 +253,52 @@ router.post('/', publicSubmitLimiter, async (req, res) => {
       return res.status(400).json({ message: 'Missing required application fields.' });
     }
 
+// 0. Server-side date, holiday, and schedule-day validation
+    const chosenDateStr = String(cleanData.chosenDate).trim();
+    const chosenDayName = getDayNameFromISO(chosenDateStr);
+
+    if (!chosenDayName) {
+      return res.status(400).json({ message: 'Invalid appointment date format.' });
+    }
+
+    if (chosenDateStr < getManilaTodayISO()) {
+      return res.status(400).json({
+        message: 'Selected appointment date has already passed. Please choose an upcoming date.',
+      });
+    }
+
+    const holidaySetting = await Setting.findOne({ key: 'holidays' }).lean();
+    const closedMatch = (holidaySetting?.closedDates || []).find(
+      (entry) => entry.date === chosenDateStr
+    );
+
+    if (closedMatch) {
+      return res.status(400).json({
+        code: 'CLOSED_DATE',
+        message: `Barangay Hall is closed on ${closedMatch.date} (${
+          closedMatch.reason || 'Holiday'
+        }). Please select another available date.`,
+      });
+    }
+
+    const assistanceSetting =
+      cleanData.type !== 'certificate'
+        ? await Setting.findOne({ key: cleanData.type }).lean()
+        : null;
+
+    const allowedDays =
+      cleanData.type === 'certificate'
+        ? ['Mon', 'Wed', 'Fri']
+        : assistanceSetting?.scheduleDays?.length
+          ? assistanceSetting.scheduleDays
+          : ['Mon', 'Wed', 'Fri'];
+
+    if (!allowedDays.includes(chosenDayName)) {
+      return res.status(400).json({
+        message: `Barangay 532 does not process this service on ${chosenDayName}. Available days: ${allowedDays.join(', ')}.`,
+      });
+    }
+
     // 1. Server-side duplicate check
     const existingActive = await Application.findOne({
       fullName: { $regex: `^${escapeRegex(cleanData.fullName.trim())}$`, $options: 'i' },
@@ -257,15 +318,14 @@ router.post('/', publicSubmitLimiter, async (req, res) => {
 
     // 2. Server-side slot limit check (for assistance types)
     if (cleanData.type !== 'certificate') {
-      const settingDoc = await Setting.findOne({ key: cleanData.type }).lean();
-      if (settingDoc && typeof settingDoc.totalSlots === 'number') {
+      if (assistanceSetting && typeof assistanceSetting.totalSlots === 'number') {
         const taken = await Application.countDocuments({
           type: cleanData.type,
           isArchived: { $ne: true },
           status: { $ne: 'Rejected' }
         });
 
-        if (taken >= settingDoc.totalSlots) {
+        if (taken >= assistanceSetting.totalSlots) {  
           return res.status(409).json({
             code: 'NO_SLOTS',
             message: 'Sorry, all slots for this assistance are already filled.'

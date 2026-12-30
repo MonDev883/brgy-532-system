@@ -135,6 +135,8 @@ export default function SecretaryPanel({ onLogout }) {
   const [archiveBlotterSearch, setArchiveBlotterSearch] = useState("");
   const [archiveReqSearch, setArchiveReqSearch] = useState("");
 
+
+
   useEffect(() => {
     if (!token && onLogout) {
       onLogout();
@@ -294,6 +296,8 @@ export default function SecretaryPanel({ onLogout }) {
   }
 
   async function handleSaveSettings(type) {
+
+
     try {
       const token = localStorage.getItem("brgy532_token");
       const res = await fetch(`${apiUrl}/assistance/settings/${type.toLowerCase()}`, {
@@ -311,6 +315,92 @@ export default function SecretaryPanel({ onLogout }) {
     } catch (err) {
       toast.error("Cannot connect to server. Please check your connection.");
     }
+  }
+
+  // --- HOLIDAY / CLOSED DATES MANAGER ---
+  const [holidayDate, setHolidayDate] = useState("");
+  const [holidayReason, setHolidayReason] = useState("");
+  const [holidayMsg, setHolidayMsg] = useState("");
+  const [savingHolidays, setSavingHolidays] = useState(false);
+
+  const closedDates = settings?.holidays?.closedDates || [];
+
+  async function saveClosedDates(nextList, successText) {
+    setSavingHolidays(true);
+    setHolidayMsg("");
+    try {
+      const authToken = localStorage.getItem("brgy532_token");
+      const res = await fetch(`${apiUrl}/assistance/settings/holidays`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ closedDates: nextList }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setHolidayMsg(`❌ ${data.message || "Failed to save closed dates."}`);
+        return false;
+      }
+
+      setSettings((prev) => ({
+        ...prev,
+        holidays: {
+          closedDates: Array.isArray(data.closedDates) ? data.closedDates : nextList,
+        },
+      }));
+      setHolidayMsg(`✅ ${successText}`);
+      toast.success(successText);
+      if (onRefreshedBackend) onRefreshedBackend();
+      return true;
+    } catch (err) {
+      console.error("Failed to update closed dates:", err);
+      setHolidayMsg("❌ Network error while saving closed dates.");
+      return false;
+    } finally {
+      setSavingHolidays(false);
+    }
+  }
+
+  async function handleAddHoliday(e) {
+    e.preventDefault();
+    if (!holidayDate) {
+      setHolidayMsg("❌ Please pick a date first.");
+      return;
+    }
+
+    const cleanReason = holidayReason.trim() || "Holiday / Barangay Hall Closed";
+    const filtered = closedDates.filter((item) => item.date !== holidayDate);
+    const nextList = [...filtered, { date: holidayDate, reason: cleanReason }].sort(
+      (a, b) => a.date.localeCompare(b.date)
+    );
+
+    const ok = await saveClosedDates(
+      nextList,
+      `Closed date ${holidayDate} (${cleanReason}) saved.`
+    );
+    if (ok) {
+      setHolidayDate("");
+      setHolidayReason("");
+    }
+  }
+
+  async function handleRemoveHoliday(dateToRemove) {
+    const nextList = closedDates.filter((item) => item.date !== dateToRemove);
+    await saveClosedDates(nextList, `Removed ${dateToRemove} from closed dates.`);
+  }
+
+  function formatHolidayLabel(dateStr) {
+    const dt = new Date(`${dateStr}T00:00:00`);
+    if (Number.isNaN(dt.getTime())) return dateStr;
+    return dt.toLocaleDateString("en-PH", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
   }
 
   async function updateStatus(ref, nextStatus) {
@@ -1069,6 +1159,108 @@ export default function SecretaryPanel({ onLogout }) {
               </div>
             </div>
             {/* 3. ASSISTANCE APPLICATIONS QUEUE */}
+            {/* 2B. HOLIDAY & CLOSED DATES MANAGER (SECRETARY & CAPTAIN) */}
+            {(userRole === "Secretary" || userRole === "Captain") && (
+              <div className={cardBoxClass}>
+                <div className="flex flex-wrap justify-between items-center gap-4 border-b border-slate-200 pb-5 mb-6">
+                  <div>
+                    <h3 className="m-0 text-xl font-black text-[#0B2C6B] tracking-tight">
+                      Holiday &amp; Closed Dates Schedule
+                    </h3>
+                    <p className="m-0 text-sm text-slate-500 mt-1 font-medium">
+                      Block specific dates across all certificates and assistance programs. Blocked dates are hidden from the public form and rejected by the server.
+                    </p>
+                  </div>
+                  <span className="px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-300">
+                    {closedDates.length} Closed {closedDates.length === 1 ? "Date" : "Dates"}
+                  </span>
+                </div>
+
+                <form
+                  onSubmit={handleAddHoliday}
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-6 p-5 rounded-2xl bg-slate-50 border border-slate-300"
+                >
+                  <div className="sm:col-span-4">
+                    <label className={labelClass}>CLOSED DATE *</label>
+                    <input
+                      type="date"
+                      required
+                      value={holidayDate}
+                      onChange={(e) => setHolidayDate(e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className={labelClass}>REASON / HOLIDAY NAME</label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={holidayReason}
+                      onChange={(e) => setHolidayReason(e.target.value)}
+                      placeholder="e.g. Rizal Day, New Year's Day, Typhoon Suspension"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="sm:col-span-3 flex items-end">
+                    <button
+                      type="submit"
+                      disabled={savingHolidays}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-5 py-3 rounded-xl bg-[#0B2C6B] hover:bg-blue-900 disabled:opacity-60 text-white font-black tracking-wide text-sm cursor-pointer transition-all shadow-sm border-0"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>{savingHolidays ? "Saving..." : "Block Date"}</span>
+                    </button>
+                  </div>
+                </form>
+
+                {holidayMsg && (
+                  <div
+                    className={`mb-5 px-4 py-3 rounded-xl text-xs font-bold border ${holidayMsg.includes("✅")
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                        : "bg-red-50 text-red-700 border-red-200"
+                      }`}
+                  >
+                    {holidayMsg}
+                  </div>
+                )}
+
+                {closedDates.length === 0 ? (
+                  <div className="py-8 text-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 text-sm font-medium text-slate-500">
+                    No closed dates set. Regular Mon/Wed/Fri (and program schedule days) are open for booking.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {closedDates.map((item) => (
+                      <div
+                        key={item.date}
+                        className="flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border border-slate-300 bg-slate-50"
+                      >
+                        <div>
+                          <div className="font-black text-[#0B2C6B] text-sm">
+                            {formatHolidayLabel(item.date)}{" "}
+                            <span className="font-mono text-xs font-bold text-slate-500">
+                              ({item.date})
+                            </span>
+                          </div>
+                          <div className="text-xs font-semibold text-slate-600 mt-0.5">
+                            {item.reason || "Holiday / Barangay Hall Closed"}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={savingHolidays}
+                          onClick={() => handleRemoveHoliday(item.date)}
+                          title="Remove closed date"
+                          className="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 p-2 rounded-xl transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             <div className={cardBoxClass}>
               <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
                 <div>

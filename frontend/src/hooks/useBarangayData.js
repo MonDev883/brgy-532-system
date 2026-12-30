@@ -5,7 +5,10 @@ import { initialSettings } from "../data/assistanceData";
 export function useBarangayData(apiUrl, token, onUnauthorized) {
   const [residentsList, setResidentsList] = useState([]);
   const [applications, setApplications] = useState([]);
-  const [settings, setSettings] = useState(initialSettings);
+  const [settings, setSettings] = useState({
+    ...initialSettings,
+    holidays: { closedDates: [] },
+  });
   const [slotCounts, setSlotCounts] = useState({
     educational: 0,
     medical: 0,
@@ -29,7 +32,15 @@ onUnauthorizedRef.current = onUnauthorized;
       if (resSettings.ok) {
         const dbSettings = await resSettings.json();
         if (dbSettings && Object.keys(dbSettings).length > 0) {
-          setSettings((prev) => ({ ...prev, ...dbSettings }));
+          setSettings((prev) => ({
+            ...prev,
+            ...dbSettings,
+            holidays: {
+              closedDates: Array.isArray(dbSettings?.holidays?.closedDates)
+                ? dbSettings.holidays.closedDates
+                : prev?.holidays?.closedDates || [],
+            },
+          }));
         }
       }
 
